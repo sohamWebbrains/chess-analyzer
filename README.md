@@ -27,6 +27,17 @@ Run these inside `app`:
 
 `npm run dev` and `npm run build` first copy the Stockfish files from the `stockfish` package into `app/public/engine`.
 
+## Measure the board reading
+
+This needs the Lichess pieces: do the `git clone` and `sparse-checkout` steps from the next section first. Python is not needed.
+Then, inside `app`:
+
+    node scripts/make-shots.mjs --count 120 --seed 1
+    node scripts/check-shots.mjs
+
+The first line draws full-page screenshots with known answers into `app/tests/shots`. The second reads them and reports
+accuracy and speed. The small set in `app/tests/fixtures/shots` uses openly licensed pieces only and runs with `npm run e2e`.
+
 ## Train the model again
 
 A trained model is already in `app/public/model`. Retrain when you add piece styles.
@@ -47,6 +58,7 @@ To add a piece style, put 12 SVG files (`wK.svg`, `bP.svg` and so on) in a new f
 
 - Reads flat digital boards, not photos of a real board.
 - Reliable only for piece styles in the training data. Chess.com styles are not included yet.
+- The side to move comes from the highlighted last move or a check. Without either, you choose it.
 - Tested on generated screenshots, not on real ones.
 
 ## Licences

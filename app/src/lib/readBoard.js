@@ -1,26 +1,57 @@
 import * as ort from 'onnxruntime-web/wasm';
-ort.env.wasm.numThreads = 1;             // no special server headers needed
+import { PIECES } from './boardRules.js';
+import { ReadingProblem } from './readingProblem.js';
 
-const LABELS = ['.', 'P', 'N', 'B', 'R', 'Q', 'K', 'p', 'n', 'b', 'r', 'q', 'k'];   // same order as training
-const SIZE = 32;
-let session;
-export const loadModel = () => (session ??= ort.InferenceSession.create('/model/squarenet.onnx'));
+const MODEL_URL = '/model/squarenet.onnx';
+const SQUARE = 32;
+const SIDE = SQUARE * 8;
+const NOT_LOADED = 'The board reader did not load. Check your connection and try again.';
 
-// source: image or canvas. box: {x, y, size} from findBoard. Returns 64 {piece, confidence}, top-left first.
-export async function readBoard(source, box) {
-  const n = SIZE * 8, c = new OffscreenCanvas(n, n), ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(source, box.x, box.y, box.size, box.size, 0, 0, n, n);
-  const px = ctx.getImageData(0, 0, n, n).data, input = new Float32Array(64 * 3 * SIZE * SIZE);
-  for (let sq = 0; sq < 64; sq++) for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
-    const p = (((sq >> 3) * SIZE + y) * n + (sq % 8) * SIZE + x) * 4;
-    for (let ch = 0; ch < 3; ch++) input[(sq * 3 + ch) * SIZE * SIZE + y * SIZE + x] = px[p + ch];
-  }
-  const s = await loadModel();
-  const { scores } = await s.run({ squares: new ort.Tensor('float32', input, [64, 3, SIZE, SIZE]) });
-  return Array.from({ length: 64 }, (_, sq) => {
-    const row = scores.data.subarray(sq * 13, sq * 13 + 13), top = row.indexOf(Math.max(...row));
-    const sum = row.reduce((a, v) => a + Math.exp(v - row[top]), 0);
-    return { piece: LABELS[top], confidence: 1 / sum };
+ort.env.wasm.numThreads = 1;
+
+let session = null;
+
+export function loadModel() {
+  session ??= ort.InferenceSession.create(MODEL_URL).catch(() => {
+    session = null;
+    throw new ReadingProblem(NOT_LOADED);
   });
+  return session;
+}
+
+export function cropBoard(canvas, { x, y, size }, side) {
+  const context = new OffscreenCanvas(side, side).getContext('2d', { willReadFrequently: true });
+  context.imageSmoothingQuality = 'high';
+  context.drawImage(canvas, x, y, size, size, 0, 0, side, side);
+  return context.getImageData(0, 0, side, side);
+}
+
+function toSquares({ data }) {
+  const squares = new Float32Array(64 * 3 * SQUARE * SQUARE);
+  let next = 0;
+  for (let square = 0; square < 64; square++) {
+    const top = Math.floor(square / 8) * SQUARE;
+    const left = (square % 8) * SQUARE;
+    for (let channel = 0; channel < 3; channel++) {
+      for (let y = top; y < top + SQUARE; y++) {
+        for (let x = left; x < left + SQUARE; x++) squares[next++] = data[(y * SIDE + x) * 4 + channel];
+      }
+    }
+  }
+  return squares;
+}
+
+export function toChances(scores) {
+  const highest = Math.max(...scores);
+  const weights = Array.from(scores, (score) => Math.exp(score - highest));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  return weights.map((weight) => weight / total);
+}
+
+export async function readSquares(canvas, box) {
+  const model = await loadModel();
+  const input = new ort.Tensor('float32', toSquares(cropBoard(canvas, box, SIDE)), [64, 3, SQUARE, SQUARE]);
+  const { scores } = await model.run({ squares: input });
+  const kinds = PIECES.length;
+  return Array.from({ length: 64 }, (_, square) => toChances(scores.data.subarray(square * kinds, (square + 1) * kinds)));
 }

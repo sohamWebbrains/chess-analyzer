@@ -1,0 +1,130 @@
+[
+  {
+    "file": "000-cburnett.png",
+    "style": "cburnett",
+    "familiar": true,
+    "pieces": ".N....bR......B..K.....P..P.....P.RP...p.pp..np.pb.p..B...rk...r",
+    "bottom": "b",
+    "turn": "w",
+    "showsTurn": true,
+    "box": {
+      "x": 606.90625,
+      "y": 108,
+      "size": 706.1875
+    },
+    "width": 1920,
+    "height": 1080
+  },
+  {
+    "file": "001-merida.jpg",
+    "style": "merida",
+    "familiar": true,
+    "pieces": ".nqk...r.bppppb..r.....n....P..ppNP..Pp....P....PP..K.PP.RB..BNR",
+    "bottom": "w",
+    "turn": "w",
+    "showsTurn": true,
+    "box": {
+      "x": 407.109375,
+      "y": 108,
+      "size": 551.765625
+    },
+    "width": 1366,
+    "height": 768
+  },
+  {
+    "file": "002-chessnut.png",
+    "style": "chessnut",
+    "familiar": false,
+    "pieces": "R.BK..NRP..P..PPNP...P..q.P.......p........p..p.pB..p.bQrnbk.r..",
+    "bottom": "b",
+    "turn": "b",
+    "showsTurn": true,
+    "box": {
+      "x": 0,
+      "y": 252,
+      "size": 1081.5
+    },
+    "width": 1082,
+    "height": 2402
+  },
+  {
+    "file": "003-rhosgfx.jpg",
+    "style": "rhosgfx",
+    "familiar": false,
+    "pieces": "rn.r..k.pb...pp..ppq.n..QN.pP.PpP....b...R.....P..P.PB......KBNR",
+    "bottom": "w",
+    "turn": "b",
+    "showsTurn": true,
+    "box": {
+      "x": 542.421875,
+      "y": 108,
+      "size": 835.140625
+    },
+    "width": 1920,
+    "height": 1080
+  },
+  {
+    "file": "004-fantasy.jpg",
+    "style": "fantasy",
+    "familiar": true,
+    "pieces": "RNK..BRNP.....P.B.Q..Pp...p.q................b.p.P.p.p...rb.k...",
+    "bottom": "b",
+    "turn": "b",
+    "showsTurn": true,
+    "box": {
+      "x": 572,
+      "y": 108,
+      "size": 775.984375
+    },
+    "width": 1920,
+    "height": 1080
+  },
+  {
+    "file": "005-spatial.png",
+    "style": "spatial",
+    "familiar": true,
+    "pieces": "rnbqkbnrpppppp.p......p...........P.............PP.PPPPPRNBQKBNR",
+    "bottom": "w",
+    "turn": "w",
+    "showsTurn": false,
+    "box": {
+      "x": 0,
+      "y": 288,
+      "size": 1170
+    },
+    "width": 1170,
+    "height": 2532
+  },
+  {
+    "file": "006-celtic.png",
+    "style": "celtic",
+    "familiar": true,
+    "pieces": "..b........nn..k..p.p..B..PP...pp.....p.P...PP.B.q..NR.PRN....K.",
+    "bottom": "w",
+    "turn": "w",
+    "showsTurn": true,
+    "box": {
+      "x": 429.28125,
+      "y": 108,
+      "size": 507.421875
+    },
+    "width": 1366,
+    "height": 768
+  },
+  {
+    "file": "007-mpchess.png",
+    "style": "mpchess",
+    "familiar": true,
+    "pieces": "......n...p.k....pQ.N.r.....P..p..pP.p..PP.........Kb..PR.B....R",
+    "bottom": "w",
+    "turn": "w",
+    "showsTurn": false,
+    "box": {
+      "x": 919,
+      "y": 216,
+      "size": 1042
+    },
+    "width": 2880,
+    "height": 1800
+  }
+]

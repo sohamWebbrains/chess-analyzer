@@ -9,3 +9,4 @@ training/lila/
 training/*.npz
 app/test-results/
 app/playwright-report/
+app/tests/shots/
