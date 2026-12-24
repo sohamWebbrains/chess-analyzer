@@ -1,23 +1,111 @@
-let worker, queue = Promise.resolve();
-const start = () => { worker = new Worker('/engine/stockfish-19-lite-single.js'); worker.postMessage('uci'); };
+import { Chess } from 'chess.js';
+import { EngineFailure, openEngineWorker } from './engineWorker.js';
+import { problem } from './position.js';
+import { createLineCollector, parseInfo } from './uci.js';
 
-// Returns { move, line, score, mate, depth }. Score is in pawns, from the side to move.
-export function bestMove(fen, ms = 3000) {
-  const job = () => new Promise((resolve, reject) => {
-    if (!worker) start();
-    let info = {};
-    const stop = (err) => { clearTimeout(timer); worker.terminate(); worker = null; reject(err); };
-    const timer = setTimeout(() => stop(new Error('Engine took too long')), ms + 4000);   // hard limit
-    worker.onerror = () => stop(new Error('Engine stopped'));
-    worker.onmessage = ({ data }) => {
-      if (typeof data !== 'string') return;
-      const pv = data.match(/ depth (\d+) .*score (cp|mate) (-?\d+) .* pv (.+)$/);
-      if (pv) info = { depth: +pv[1], mate: pv[2] === 'mate' ? +pv[3] : null, score: pv[2] === 'cp' ? pv[3] / 100 : null, line: pv[4].split(' ') };
-      if (data.startsWith('bestmove')) { clearTimeout(timer); resolve({ move: data.split(' ')[1], ...info }); }
+const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
+const START_LIMIT = 30_000;
+const REPLY_LIMIT = 4_000;
+const START_LATE = 'The engine did not start. Check your connection and try again.';
+const SEARCH_LATE = 'The engine took too long. Try again.';
+const NO_MOVES = 'The engine found no move. Try again.';
+
+const hasEnded = (job) => job.stopped || job.replaced;
+
+export function createEngine({
+  createWorker = () => new Worker(ENGINE_URL),
+  startLimit = START_LIMIT,
+  replyLimit = REPLY_LIMIT,
+} = {}) {
+  let connection = null;
+  let latest = null;
+  let queue = Promise.resolve();
+
+  const disconnect = () => {
+    connection?.close();
+    connection = null;
+  };
+
+  async function connect() {
+    if (connection?.hasFailed()) disconnect();
+    if (connection) return;
+    connection = openEngineWorker(createWorker);
+    await connection.request(['uci'], { reply: 'uciok', within: startLimit, lateMessage: START_LATE });
+  }
+
+  async function search(job) {
+    await connect();
+    await connection.request(
+      [`setoption name MultiPV value ${job.count}`, 'ucinewgame', 'isready'],
+      { reply: 'readyok', within: startLimit, lateMessage: START_LATE },
+    );
+    if (hasEnded(job)) return;
+
+    const game = new Chess(job.fen);
+    const collector = createLineCollector(Math.min(job.count, game.moves().length), game.turn());
+    const onLine = (text) => {
+      const line = parseInfo(text, game.turn());
+      if (!line) return;
+      const batchIsComplete = collector.add(line);
+      job.lines = collector.lines();
+      if (batchIsComplete && !job.replaced) job.onUpdate(job.lines);
     };
-    worker.postMessage('ucinewgame');
-    worker.postMessage(`position fen ${fen}`);
-    worker.postMessage(`go movetime ${ms}`);
-  });
-  return (queue = queue.catch(() => {}).then(job));
+
+    job.searching = true;
+    try {
+      await connection.request(
+        [`position fen ${job.fen}`, `go movetime ${job.ms}`],
+        { reply: 'bestmove', within: job.ms + replyLimit, lateMessage: SEARCH_LATE, onLine },
+      );
+    } finally {
+      job.searching = false;
+    }
+    if (!hasEnded(job) && job.lines.length === 0) throw new EngineFailure(NO_MOVES);
+  }
+
+  async function searchWithRestart(job, restarts = 1) {
+    try {
+      await search(job);
+    } catch (error) {
+      disconnect();
+      if (error.timedOut || hasEnded(job) || restarts === 0) throw error;
+      await searchWithRestart(job, restarts - 1);
+    }
+  }
+
+  async function run(job) {
+    try {
+      if (!hasEnded(job)) await searchWithRestart(job);
+    } catch (error) {
+      if (!hasEnded(job) && job.lines.length === 0) throw error;
+    }
+    if (job.replaced) throw new DOMException('A newer analysis replaced this one.', 'AbortError');
+    return job.lines;
+  }
+
+  function end(job, how) {
+    if (!job) return;
+    job[how] = true;
+    if (!job.searching) return;
+    connection.send('stop');
+    connection.limitWait(replyLimit);
+  }
+
+  return {
+    analyze(fen, { ms = 3000, count = 3, onUpdate = () => {} } = {}) {
+      const issue = problem(fen);
+      if (issue) return Promise.reject(new Error(issue));
+      end(latest, 'replaced');
+      const job = { fen, ms, count, onUpdate, lines: [], searching: false, stopped: false, replaced: false };
+      latest = job;
+      const result = queue.then(() => run(job));
+      queue = result.then(() => {}, () => {});
+      return result;
+    },
+    stop: () => end(latest, 'stopped'),
+    close() {
+      if (latest) latest.replaced = true;
+      disconnect();
+    },
+  };
 }

@@ -3,10 +3,11 @@ import { Chessboard } from 'react-chessboard';
 import { Chess } from 'chess.js';
 import { findBoard } from './lib/findBoard.js';
 import { loadModel, readBoard } from './lib/readBoard.js';
-import { possibleCastling, problem, toFen } from './lib/position.js';
-import { bestMove } from './lib/engine.js';
+import { possibleCastling, toFen } from './lib/position.js';
+import { createEngine } from './lib/engine.js';
 
 const MIN_SCORE = 12;
+const engine = createEngine();
 const ORDER = '.PNBRQKpnbrqk';
 const squareIndex = (sq, bottom) => { const i = (8 - sq[1]) * 8 + sq.charCodeAt(0) - 97; return bottom === 'w' ? i : 63 - i; };
 const squareName = (i, bottom) => { const k = bottom === 'w' ? i : 63 - i; return 'abcdefgh'[k % 8] + (8 - (k >> 3)); };
@@ -42,12 +43,17 @@ export default function App() {
   const change = (fn) => { fn(); setResult(null); };
   const fix = (sq) => change(() => { const i = squareIndex(sq, bottom), n = ORDER[(ORDER.indexOf(pieces[i]) + 1) % 13]; const s = squares.map((q, k) => (k === i ? { piece: n, confidence: 1 } : q)); setSquares(s); setCastling(possibleCastling(s.map((q) => q.piece), bottom)); });
   async function run() {
-    const bad = problem(fen); if (bad) { setMsg(bad); return; }
     setMsg('Thinking…');
     try {
-      const r = await bestMove(fen, 3000), m = new Chess(fen).move({ from: r.move.slice(0, 2), to: r.move.slice(2, 4), promotion: r.move[4] });
-      setResult(r); setMsg(`Best move: ${m.san}  (${r.mate != null ? `mate in ${Math.abs(r.mate)}` : `${r.score > 0 ? '+' : ''}${r.score}`}, depth ${r.depth})`);
-    } catch (e) { setMsg(`${e.message}. Check the position and try again.`); }
+      const [best] = await engine.analyze(fen, { ms: 3000 });
+      const [from, to, promotion] = [best.moves[0].slice(0, 2), best.moves[0].slice(2, 4), best.moves[0][4]];
+      const { san } = new Chess(fen).move({ from, to, promotion });
+      const score = best.mate === null ? `${best.cp > 0 ? '+' : ''}${best.cp / 100}` : `mate in ${Math.abs(best.mate)}`;
+      setResult({ from, to });
+      setMsg(`Best move: ${san}  (${score}, depth ${best.depth})`);
+    } catch (error) {
+      if (error.name !== 'AbortError') setMsg(error.message);
+    }
   }
   const unsure = Object.fromEntries((squares ?? []).flatMap((s, i) => (s.confidence < 0.9 ? [[squareName(i, bottom), { boxShadow: 'inset 0 0 0 4px #e08a00' }]] : [])));
   return (
@@ -57,7 +63,7 @@ export default function App() {
       <p role="status" id="msg">{msg}</p>
       {squares && <>
         <Chessboard options={{ position: fen, boardOrientation: bottom === 'w' ? 'white' : 'black', allowDragging: false, squareStyles: unsure,
-          onSquareClick: ({ square }) => fix(square), arrows: result ? [{ startSquare: result.move.slice(0, 2), endSquare: result.move.slice(2, 4), color: '#1a7f37' }] : [] }} />
+          onSquareClick: ({ square }) => fix(square), arrows: result ? [{ startSquare: result.from, endSquare: result.to, color: '#1a7f37' }] : [] }} />
         <p>Wrong piece? Click the square until it is right. Orange squares are unsure.</p>
         <p className="controls">
           <label>To move <select id="turn" value={turn} onChange={(e) => change(() => setTurn(e.target.value))}><option value="w">White</option><option value="b">Black</option></select></label>
