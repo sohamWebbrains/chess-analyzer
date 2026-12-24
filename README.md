@@ -4,7 +4,7 @@ Reads a chessboard screenshot and shows the best move. Runs fully in the browser
 
 ## Run the app
 
-Needs Node.js 22.
+Needs Node.js 22 (22.13 or newer) or 24.
 
     cd app
     npm install
@@ -13,6 +13,19 @@ Needs Node.js 22.
 
 Open the address it prints. After the first visit the app also works offline. For development use `npm run dev`
 (offline mode is active only in the built version).
+
+## Check the code
+
+Run these inside `app`:
+
+    npm run lint
+    npm test
+    npx playwright install chromium
+    npm run e2e
+
+`npm run e2e` builds the app and opens it in Chromium. The `playwright install` line is needed once per Playwright version.
+
+`npm run dev` and `npm run build` first copy the Stockfish files from the `stockfish` package into `app/public/engine`.
 
 ## Train the model again
 

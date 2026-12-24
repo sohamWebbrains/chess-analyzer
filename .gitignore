@@ -7,3 +7,5 @@ __pycache__/
 venv/
 training/lila/
 training/*.npz
+app/test-results/
+app/playwright-report/
