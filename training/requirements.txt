@@ -1,0 +1,9 @@
+torch
+onnx
+onnxruntime
+onnxscript
+chess
+opencv-python-headless
+cairosvg
+pillow
+numpy

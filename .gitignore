@@ -1,0 +1,9 @@
+deploy.config
+node_modules/
+dist/
+dev-dist/
+__pycache__/
+.venv/
+venv/
+training/lila/
+training/*.npz
