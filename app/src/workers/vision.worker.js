@@ -1,34 +1,47 @@
 import { guessBottom, settlePieces } from '../lib/boardRules.js';
-import { findBoard, MIN_SCORE } from '../lib/findBoard.js';
+import { findBoard, MIN_SCORE, SMALLEST_IMAGE } from '../lib/findBoard.js';
 import { decodeImage } from '../lib/image.js';
 import { findHighlights, sideToMove } from '../lib/lastMove.js';
+import { placeBoard } from '../lib/placeBoard.js';
 import { cropBoard, loadModel, readSquares } from '../lib/readBoard.js';
 import { ReadingProblem } from '../lib/readingProblem.js';
 
 const HIGHLIGHT_SIDE = 512;
-const NO_BOARD = 'No board found. Crop the image closer to the board and try again.';
+const NO_BOARD = 'No board found. Drag a square around the board below, then press Read this square.';
+const TOO_SMALL = 'This image is too small to read. Take a larger screenshot of the board.';
 const UNEXPECTED = 'Something went wrong while reading the board. Try again.';
 
-async function readScreenshot(file) {
-  const { canvas, scale, pixels } = await decodeImage(file);
+const resize = ({ x, y, size }, scale) => ({ x: x * scale, y: y * scale, size: size * scale });
+
+function locateBoard(pixels, drawn) {
+  if (drawn) return placeBoard(pixels, drawn);
   const found = findBoard(pixels);
-  if (found.score < MIN_SCORE) throw new ReadingProblem(NO_BOARD);
+  if (found.score < MIN_SCORE) throw new ReadingProblem(NO_BOARD, 'crop');
+  return found;
+}
+
+async function readScreenshot(file, drawn) {
+  const { canvas, original, scale, pixels } = await decodeImage(file);
+  if (Math.min(original.width, original.height) < SMALLEST_IMAGE) throw new ReadingProblem(TOO_SMALL);
+  const found = locateBoard(pixels, drawn && resize(drawn, scale));
   const squares = settlePieces(await readSquares(canvas, found));
   const pieces = squares.map(({ piece }) => piece);
   const bottom = guessBottom(pieces);
   return {
-    box: { x: found.x / scale, y: found.y / scale, size: found.size / scale, score: found.score },
+    image: original,
+    box: { ...resize(found, 1 / scale), score: found.score },
     squares,
     bottom,
     turn: sideToMove(pieces, bottom, findHighlights(cropBoard(canvas, found, HIGHLIGHT_SIDE))),
   };
 }
 
-self.onmessage = async ({ data: { id, file } }) => {
+self.onmessage = async ({ data: { id, file, drawn } }) => {
   try {
-    self.postMessage({ id, reading: await readScreenshot(file) });
+    self.postMessage({ id, reading: await readScreenshot(file, drawn) });
   } catch (error) {
-    self.postMessage({ id, problem: error instanceof ReadingProblem ? error.message : UNEXPECTED });
+    const { message, next } = error instanceof ReadingProblem ? error : new ReadingProblem(UNEXPECTED, 'retry');
+    self.postMessage({ id, problem: message, next });
   }
 };
 

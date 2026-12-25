@@ -12,7 +12,8 @@ export function fitWithin(width, height, maxPixels = MAX_PIXELS) {
 export async function decodeImage(file) {
   if (!file.size) throw new ReadingProblem(EMPTY);
   const bitmap = await createImageBitmap(file).catch(() => { throw new ReadingProblem(NOT_AN_IMAGE); });
-  const { scale, width, height } = fitWithin(bitmap.width, bitmap.height);
+  const original = { width: bitmap.width, height: bitmap.height };
+  const { scale, width, height } = fitWithin(original.width, original.height);
   const canvas = new OffscreenCanvas(width, height);
   const context = canvas.getContext('2d', { willReadFrequently: true });
   context.fillStyle = '#ffffff';
@@ -20,5 +21,5 @@ export async function decodeImage(file) {
   context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  return { canvas, scale, pixels: context.getImageData(0, 0, width, height) };
+  return { canvas, original, scale, pixels: context.getImageData(0, 0, width, height) };
 }

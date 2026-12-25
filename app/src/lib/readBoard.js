@@ -14,7 +14,7 @@ let session = null;
 export function loadModel() {
   session ??= ort.InferenceSession.create(MODEL_URL).catch(() => {
     session = null;
-    throw new ReadingProblem(NOT_LOADED);
+    throw new ReadingProblem(NOT_LOADED, 'retry');
   });
   return session;
 }

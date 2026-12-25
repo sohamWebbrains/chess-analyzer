@@ -11,7 +11,14 @@ Needs Node.js 22 (22.13 or newer) or 24.
     npm run build
     npm run preview
 
-Open the address it prints. After the first visit the app also works offline. For development use `npm run dev`
+Open the address it prints, then:
+
+1. Paste, drop or choose a screenshot, or load a FEN.
+2. Compare the board with your picture. To fix a square, tap it and pick the right piece. Orange squares are unsure.
+3. If the wrong area was read, or no board was found, drag a square around the board.
+4. Choose who is to move and press Best move.
+
+After the first visit the app also works offline. For development use `npm run dev`
 (offline mode is active only in the built version).
 
 ## Check the code

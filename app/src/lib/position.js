@@ -12,6 +12,8 @@ const CASTLING = [
   { right: 'q', king: 4, rook: 0 },
 ];
 
+const IF_WRONG = 'If that looks wrong, fix the board or the side to move.';
+
 const flipIfBlack = (pieces, bottom) => (bottom === 'w' ? [...pieces] : [...pieces].reverse());
 
 export function toFen(pieces, { bottom, turn, castling = '', enPassant = '' }) {
@@ -66,7 +68,7 @@ function materialProblem(pieces, side) {
   const [pawns, knights, bishops, rooks, queens, kings] = [...side.pieces].map(count);
   if (kings === 0) return `${side.name} has no king. Add it to the board.`;
   if (kings > 1) return `${side.name} has ${kings} kings. Keep only one.`;
-  if (pawns > 8) return `${side.name} has ${pawns} pawns. A side can have at most 8.`;
+  if (pawns > 8) return `${side.name} has ${pawns} pawns. A side can have at most 8, so remove the extra ones.`;
   const promoted = [knights - 2, bishops - 2, rooks - 2, queens - 1].reduce((sum, extra) => sum + Math.max(0, extra), 0);
   if (promoted > 8 - pawns) return `${side.name} has more pieces than a real game allows. Look for a misread piece.`;
   return null;
@@ -82,7 +84,7 @@ export function problem(fen) {
   const material = SIDES.map((side) => materialProblem(pieces, side)).find(Boolean);
   if (material) return material;
   if ([...pieces.slice(0, 8), ...pieces.slice(56)].some((piece) => piece === 'P' || piece === 'p')) {
-    return 'A pawn cannot stand on the first or last row.';
+    return 'A pawn cannot stand on the first or last row. Remove it or change it to another piece.';
   }
   const format = validateFen(fen);
   if (!format.ok) return `${format.error}.`;
@@ -93,7 +95,7 @@ export function problem(fen) {
   if (game.isAttacked(waitingKing, game.turn())) {
     return `${waiting} is in check, but it is ${mover}'s turn. Change the side to move or fix the board.`;
   }
-  if (game.isCheckmate()) return `This is already checkmate. ${waiting} has won.`;
-  if (game.isStalemate()) return `This is already stalemate. ${mover} has no legal move.`;
+  if (game.isCheckmate()) return `This is already checkmate. ${waiting} has won. ${IF_WRONG}`;
+  if (game.isStalemate()) return `This is already stalemate. ${mover} has no legal move. ${IF_WRONG}`;
   return null;
 }

@@ -2,9 +2,9 @@ import { alignBoard } from './alignBoard.js';
 import { shrink, toGrey } from './greyImage.js';
 
 export const MIN_SCORE = 12;
+export const SMALLEST_IMAGE = 80;
 
 const FINE_SIDE = 360;
-const SMALLEST_IMAGE = 80;
 const SMALLEST_BOARD = 0.3;
 const MAX_CONTRAST = 40;
 const CANDIDATES = 8;

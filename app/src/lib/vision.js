@@ -12,7 +12,7 @@ export function createVision({ createWorker = openWorker } = {}) {
   const close = () => {
     worker?.terminate();
     worker = null;
-    waiting.forEach(({ reject }) => reject(new ReadingProblem(CRASHED)));
+    waiting.forEach(({ reject }) => reject(new ReadingProblem(CRASHED, 'retry')));
     waiting.clear();
   };
 
@@ -23,10 +23,10 @@ export function createVision({ createWorker = openWorker } = {}) {
       event?.preventDefault?.();
       close();
     };
-    worker.onmessage = ({ data: { id, reading, problem } }) => {
+    worker.onmessage = ({ data: { id, reading, problem, next } }) => {
       const request = waiting.get(id);
       waiting.delete(id);
-      if (problem) request?.reject(new ReadingProblem(problem));
+      if (problem) request?.reject(new ReadingProblem(problem, next));
       else request?.resolve(reading);
     };
   };
@@ -34,12 +34,12 @@ export function createVision({ createWorker = openWorker } = {}) {
   return {
     open,
     close,
-    read(file) {
+    read(file, drawn = null) {
       open();
       const id = ++lastId;
       return new Promise((resolve, reject) => {
         waiting.set(id, { resolve, reject });
-        worker.postMessage({ id, file });
+        worker.postMessage({ id, file, drawn });
       });
     },
   };
