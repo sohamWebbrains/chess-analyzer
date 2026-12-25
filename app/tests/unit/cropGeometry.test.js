@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { beginDrag, dragTo } from '../../src/lib/cropGeometry.js';
+import { beginDrag, dragTo, nudge } from '../../src/lib/cropGeometry.js';
 
 const IMAGE = { width: 400, height: 300 };
 const BOX = { x: 100, y: 100, size: 100 };
@@ -23,6 +23,20 @@ describe('drawing a new square', () => {
 test('dragging the inside moves the square and stops at the edges', () => {
   expect(drag(BOX, { x: 150, y: 150 }, { x: 170, y: 140 })).toEqual({ x: 120, y: 90, size: 100 });
   expect(drag(BOX, { x: 150, y: 150 }, { x: 400, y: 0 })).toEqual({ x: 300, y: 0, size: 100 });
+});
+
+describe('using the keyboard', () => {
+  test('starts with a square in the middle', () => {
+    expect(nudge(null, 'ArrowRight', IMAGE)).toEqual({ x: 116, y: 60, size: 180 });
+  });
+
+  test('moves and resizes inside the picture', () => {
+    expect(nudge(BOX, 'ArrowUp', IMAGE)).toEqual({ x: 100, y: 94, size: 100 });
+    expect(nudge(BOX, '+', IMAGE)).toEqual({ x: 100, y: 100, size: 106 });
+    expect(nudge({ x: 0, y: 0, size: 300 }, '+', IMAGE)).toEqual({ x: 0, y: 0, size: 300 });
+    expect(nudge({ x: 0, y: 0, size: 80 }, '-', IMAGE)).toEqual({ x: 0, y: 0, size: 80 });
+    expect(nudge(BOX, 'Tab', IMAGE)).toBeNull();
+  });
 });
 
 test('dragging a corner resizes and keeps the opposite corner', () => {

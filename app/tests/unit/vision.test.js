@@ -28,6 +28,21 @@ test('gives each file its own answer, in any order', async () => {
   expect(workers).toHaveLength(1);
 });
 
+test('tells its listeners how much of the reader has loaded', () => {
+  const { vision, workers } = setup();
+  const shares = [];
+  const unsubscribe = vision.subscribe(() => shares.push(vision.loadedShare()));
+  vision.open();
+  expect(vision.loadedShare()).toBe(0);
+
+  workers[0].onmessage({ data: { share: 0.4 } });
+  workers[0].onmessage({ data: { share: 1 } });
+  unsubscribe();
+  workers[0].onmessage({ data: { share: null } });
+  expect(shares).toEqual([0.4, 1]);
+  expect(vision.loadedShare()).toBeNull();
+});
+
 test('passes on a problem in plain words', async () => {
   const { vision, workers } = setup();
   const reading = vision.read('notes.txt');

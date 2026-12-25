@@ -41,17 +41,15 @@ test('forgets the side to move of the previous screenshot', async ({ page }) => 
   await expect(side(page, 'To move', 'Black')).not.toBeChecked();
 });
 
-test.describe('when the reader does not load', () => {
-  test.use({ serviceWorkers: 'block' });
-
-  test('offers to try the same picture again', async ({ page }) => {
-    await page.route('**/squarenet.onnx', (route) => route.abort());
+for (const missing of ['**/squarenet.onnx', '**/ort-wasm*.wasm']) {
+  test(`offers to try the same picture again when ${missing} does not load`, async ({ page }) => {
+    await page.route(missing, (route) => route.abort());
     await page.reload();
     await openPicture(page, shotPath(shots[0]));
     await expect(status(page)).toContainText('The board reader did not load.', SLOW);
 
-    await page.unroute('**/squarenet.onnx');
+    await page.unroute(missing);
     await button(page, 'Try again').click();
     await expect(status(page)).toContainText('Board read', SLOW);
   });
-});
+}

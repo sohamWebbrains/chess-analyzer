@@ -1,9 +1,10 @@
 import { Chess } from 'chess.js';
+import { assetUrl } from './assetUrl.js';
 import { EngineFailure, openEngineWorker } from './engineWorker.js';
 import { problem } from './position.js';
 import { createLineCollector, parseInfo } from './uci.js';
 
-const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
+const ENGINE = 'engine/stockfish-19-lite-single.js';
 const START_LIMIT = 30_000;
 const REPLY_LIMIT = 4_000;
 const START_LATE = 'The engine did not start. Check your connection and try again.';
@@ -13,7 +14,7 @@ const NO_MOVES = 'The engine found no move. Try again.';
 const hasEnded = (job) => job.stopped || job.replaced;
 
 export function createEngine({
-  createWorker = () => new Worker(ENGINE_URL),
+  createWorker = () => new Worker(assetUrl(ENGINE)),
   startLimit = START_LIMIT,
   replyLimit = REPLY_LIMIT,
 } = {}) {

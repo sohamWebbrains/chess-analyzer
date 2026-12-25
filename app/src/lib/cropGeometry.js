@@ -1,3 +1,5 @@
+import { SMALLEST_IMAGE } from './findBoard.js';
+
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 const cornersOf = ({ x, y, size }) => [
@@ -26,6 +28,32 @@ function squareFrom(anchor, point, image) {
     goesDown ? image.height - anchor.y : anchor.y,
   );
   return { x: goesRight ? anchor.x : anchor.x - size, y: goesDown ? anchor.y : anchor.y - size, size };
+}
+
+const NUDGE = 0.02;
+const FIRST_SHARE = 0.6;
+const NUDGES = {
+  ArrowLeft: { x: -1 },
+  ArrowRight: { x: 1 },
+  ArrowUp: { y: -1 },
+  ArrowDown: { y: 1 },
+  '+': { size: 1 },
+  '=': { size: 1 },
+  '-': { size: -1 },
+};
+
+export function nudge(box, key, image) {
+  if (!Object.hasOwn(NUDGES, key)) return null;
+  const side = Math.min(image.width, image.height);
+  const { x = 0, y = 0, size = 0 } = NUDGES[key];
+  const start = box ?? { x: (image.width - FIRST_SHARE * side) / 2, y: (image.height - FIRST_SHARE * side) / 2, size: FIRST_SHARE * side };
+  const step = NUDGE * side;
+  const resized = clamp(start.size + size * step, Math.min(SMALLEST_IMAGE, side), side);
+  return {
+    x: clamp(start.x + x * step, 0, image.width - resized),
+    y: clamp(start.y + y * step, 0, image.height - resized),
+    size: resized,
+  };
 }
 
 export function dragTo({ anchor, offset, size }, point, image) {

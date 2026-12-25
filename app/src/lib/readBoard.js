@@ -1,8 +1,9 @@
+import runtimeUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import * as ort from 'onnxruntime-web/wasm';
 import { PIECES } from './boardRules.js';
+import { downloadAll } from './download.js';
 import { ReadingProblem } from './readingProblem.js';
 
-const MODEL_URL = '/model/squarenet.onnx';
 const SQUARE = 32;
 const SIDE = SQUARE * 8;
 const NOT_LOADED = 'The board reader did not load. Check your connection and try again.';
@@ -11,8 +12,14 @@ ort.env.wasm.numThreads = 1;
 
 let session = null;
 
-export function loadModel() {
-  session ??= ort.InferenceSession.create(MODEL_URL).catch(() => {
+async function startModel(modelUrl, onShare) {
+  const [runtime, model] = await downloadAll([runtimeUrl, modelUrl], import.meta.env.READER_BYTES, onShare);
+  ort.env.wasm.wasmBinary = runtime.buffer;
+  return ort.InferenceSession.create(model);
+}
+
+export function loadModel(modelUrl, onShare) {
+  session ??= startModel(modelUrl, onShare).catch(() => {
     session = null;
     throw new ReadingProblem(NOT_LOADED, 'retry');
   });
@@ -48,8 +55,7 @@ export function toChances(scores) {
   return weights.map((weight) => weight / total);
 }
 
-export async function readSquares(canvas, box) {
-  const model = await loadModel();
+export async function readSquares(model, canvas, box) {
   const input = new ort.Tensor('float32', toSquares(cropBoard(canvas, box, SIDE)), [64, 3, SQUARE, SQUARE]);
   const { scores } = await model.run({ squares: input });
   const kinds = PIECES.length;

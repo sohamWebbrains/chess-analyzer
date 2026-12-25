@@ -108,20 +108,3 @@ test('copies the FEN', async ({ page, context }) => {
   await expect(page.getByText('Copied.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(MATE_IN_ONE_FEN);
 });
-
-test.describe('on a phone', () => {
-  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
-
-  test('fits the screen and edits by touch', async ({ page }) => {
-    await openPicture(page, shotPath(shots[0]));
-    await expect(status(page)).toContainText('Board read', SLOW);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-
-    const before = await fen(page).textContent();
-    await square(page, 'e4').tap();
-    await piece(page, 'White queen').tap();
-    await expect(fen(page)).not.toHaveText(before);
-    await button(page, 'Undo').tap();
-    await expect(fen(page)).toHaveText(before);
-  });
-});

@@ -3,8 +3,11 @@ import { fenOf, unsureSquares } from '../lib/boardPosition.js';
 import { EMPTY_SQUARE, pieceName } from '../lib/pieceNames.js';
 import { squareIndex, squareName } from '../lib/squares.js';
 import Board from './Board.jsx';
+import { CHOSEN, markSquares, UNSURE } from './marks.js';
 import PiecePalette from './PiecePalette.jsx';
-import { CHOSEN, styleSquares, UNSURE } from './squareStyles.js';
+
+const PIECE_KEYS = 'KQRBNPkqrbnp';
+const EMPTY_KEYS = ['Delete', 'Backspace'];
 
 function hint(brush, target, unsure) {
   if (target) return `Now pick the right piece for ${target}.`;
@@ -15,7 +18,7 @@ function hint(brush, target, unsure) {
   return `${unsure === 1 ? 'The orange square is' : `The ${unsure} orange squares are`} unsure. ${howTo}`;
 }
 
-export default function BoardEditor({ position, line, arrows, canUndo, onPlace, onUndo, onClear, children }) {
+export default function BoardEditor({ position, line, arrows, revealFor, canUndo, onPlace, onUndo, onClear, children }) {
   const [brush, setBrush] = useState(null);
   const [target, setTarget] = useState(null);
   const { bottom } = position;
@@ -32,6 +35,19 @@ export default function BoardEditor({ position, line, arrows, canUndo, onPlace, 
     else setTarget(square === target ? null : square);
   };
 
+  const pressKey = (key, square) => {
+    if (key === 'Escape') {
+      setBrush(null);
+      setTarget(null);
+      return true;
+    }
+    const piece = EMPTY_KEYS.includes(key) ? EMPTY_SQUARE : key;
+    if (piece !== EMPTY_SQUARE && !(key.length === 1 && PIECE_KEYS.includes(key))) return false;
+    onPlace(squareIndex(square, bottom), piece);
+    setTarget(null);
+    return true;
+  };
+
   const leaveSquare = (act) => () => {
     setTarget(null);
     act();
@@ -44,11 +60,13 @@ export default function BoardEditor({ position, line, arrows, canUndo, onPlace, 
         bottom={bottom}
         line={line}
         arrows={arrows}
-        squareStyles={{ ...styleSquares(unsure, UNSURE), ...(target && { [target]: CHOSEN }) }}
-        onSquareClick={tapSquare}
+        marks={{ ...markSquares(unsure, UNSURE), ...(target && { [target]: CHOSEN }) }}
+        revealFor={revealFor}
+        onTap={tapSquare}
+        onKey={pressKey}
       />
       {children}
-      <p className="hint">{hint(brush, target, unsure.length)}</p>
+      <p className="hint" aria-live="polite">{hint(brush, target, unsure.length)}</p>
       <PiecePalette active={brush} onPick={pickPiece} />
       <div className="actions">
         <button type="button" disabled={!canUndo} onClick={leaveSquare(onUndo)}>Undo</button>

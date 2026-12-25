@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { beginDrag, dragTo } from '../lib/cropGeometry.js';
+import { beginDrag, dragTo, nudge } from '../lib/cropGeometry.js';
 import { SMALLEST_IMAGE } from '../lib/findBoard.js';
 
 const CORNER_REACH = 24;
@@ -33,6 +33,14 @@ export default function CropBox({ url, start, onRead, onCancel }) {
     if (drag.current) setBox(dragTo(drag.current, locate(event).point, image));
   };
 
+  const pressKey = (event) => {
+    if (!image || event.ctrlKey || event.metaKey || event.altKey) return;
+    const next = nudge(box, event.key, image);
+    if (!next) return;
+    event.preventDefault();
+    setBox(next);
+  };
+
   const release = () => {
     if (drag.current && box?.size < SMALLEST_IMAGE) setBox(drag.current.before);
     drag.current = null;
@@ -40,7 +48,17 @@ export default function CropBox({ url, start, onRead, onCancel }) {
 
   return (
     <section className="crop" aria-label="Select the board">
-      <div className="crop-area" onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release}>
+      <div
+        className="crop-area"
+        role="group"
+        aria-label="Square around the board. Arrow keys move it, plus and minus change its size."
+        tabIndex={0}
+        onKeyDown={pressKey}
+        onPointerDown={press}
+        onPointerMove={move}
+        onPointerUp={release}
+        onPointerCancel={release}
+      >
         <img
           src={url}
           alt="The picture you opened"

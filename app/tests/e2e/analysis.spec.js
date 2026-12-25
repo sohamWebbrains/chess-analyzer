@@ -40,7 +40,7 @@ test('steps through a suggested line and back', async ({ page }) => {
   await expect(page.getByText('Suggested line, move 1 of')).toBeVisible();
   await expect(fen(page)).toHaveText(START);
 
-  await button(page, 'Back to your position').click();
+  await button(page, 'Close line').click();
   await expect(piece(page, 'White queen')).toBeVisible();
   await expect(lines(page)).toHaveCount(3);
 });
@@ -89,6 +89,32 @@ test('plays moves by tapping and dragging, and analyses each new position', asyn
   await button(page, 'Undo').click();
   await expect(fen(page)).toHaveText(START);
   await expect(lines(page)).toHaveCount(0);
+});
+
+test('a quick drag plays to the square where the piece was released', async ({ page }) => {
+  await loadFen(page, START);
+  await side(page, 'Tap the board to', 'Play moves').check();
+  await page.evaluate(() => {
+    const middle = (name) => {
+      const { x, y, width, height } = document.querySelector(`[data-square="${name}"]`).getBoundingClientRect();
+      return { clientX: x + width / 2, clientY: y + height / 2 };
+    };
+    const send = (type, name, target = document) => target.dispatchEvent(new PointerEvent(type, {
+      ...middle(name), bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, button: 0, buttons: 1,
+    }));
+    const frame = () => new Promise((resolve) => { requestAnimationFrame(() => setTimeout(resolve, 100)); });
+    return (async () => {
+      send('pointerdown', 'e2', document.querySelector('[data-square="e2"] [data-piece]'));
+      await frame();
+      send('pointermove', 'e3');
+      await frame();
+      send('pointermove', 'e3');
+      await frame();
+      send('pointermove', 'e4');
+      send('pointerup', 'e4');
+    })();
+  });
+  await expect(fen(page)).toHaveText('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
 });
 
 test('asks which piece a pawn becomes', async ({ page }) => {
