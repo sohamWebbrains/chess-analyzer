@@ -89,6 +89,64 @@ describe('analysing', () => {
   });
 });
 
+describe('while the engine thinks', () => {
+  const update = (job, depth) => ({ type: 'searchUpdated', job, lines: [{ ...LINES[0], depth }] });
+
+  test('shows the moves found so far', () => {
+    expect(play(thinking, update(2, 4), update(2, 5))).toMatchObject({ status: 'analyzing', lines: [{ depth: 5 }] });
+  });
+
+  test('ignores moves found for an earlier position', () => {
+    const changed = play(thinking, update(2, 4), { type: 'turnChosen', turn: 'b' });
+    expect(changed.lines).toEqual([]);
+    expect(play(changed, update(2, 5))).toBe(changed);
+    const again = play(changed, { type: 'searchStarted', job: 3 });
+    expect(play(again, update(2, 6), searchFinished(2))).toBe(again);
+  });
+
+  test('stopping before the first move returns to the board', () => {
+    expect(play(thinking, { type: 'searchFinished', job: 2, lines: [] })).toMatchObject({ status: 'review', lines: [] });
+  });
+
+  test('turning the board around or confirming a square keeps the search', () => {
+    const searching = play(fromText, { type: 'searchStarted', job: 2 }, update(2, 4));
+    const turned = play(searching, { type: 'bottomChosen', bottom: 'b' });
+    expect(turned).toMatchObject({ status: 'analyzing', job: 2, lines: [{ depth: 4 }], position: { bottom: 'b' } });
+    expect(play(turned, { type: 'undone' })).toMatchObject({ job: 2, position: { bottom: 'w' }, history: [] });
+    expect(play(thinking, { type: 'piecePlaced', square: 0, piece: 'r' }).job).toBe(2);
+  });
+});
+
+describe('playing moves', () => {
+  test('replaces the analysis with the new position, and undo returns', () => {
+    const played = play(thinking, searchFinished(2), { type: 'movePlayed', move: 'g1f3' });
+    expect(played).toMatchObject({ status: 'review', lines: [], position: { turn: 'b' } });
+    expect(play(played, searchFinished(2))).toBe(played);
+    expect(play(played, { type: 'undone' }).position).toBe(fromImage.position);
+  });
+
+  test('turns the board around, not the squares, once a move was played on a picture', () => {
+    const played = play(fromImage, { type: 'movePlayed', move: 'g1f3' });
+    const turned = play(played, { type: 'bottomChosen', bottom: 'b' });
+    expect(fenOf(turned.position)).toBe(fenOf(played.position));
+    expect(play(turned, { type: 'undone' }, { type: 'undone' }, { type: 'bottomChosen', bottom: 'b' }).position.pieces).toEqual(fromImage.position.pieces);
+  });
+});
+
+describe('looking at a suggested line', () => {
+  const looking = play(thinking, searchFinished(2), { type: 'linePreviewed', line: LINES[0], step: 1 });
+
+  test('leaves the position and the analysis alone', () => {
+    expect(looking).toMatchObject({ status: 'done', lines: LINES, preview: { line: LINES[0], step: 1 }, position: fromImage.position });
+    expect(play(looking, { type: 'previewClosed' })).toMatchObject({ status: 'done', lines: LINES, preview: null });
+  });
+
+  test('closes when the position changes or a new search starts', () => {
+    expect(play(looking, { type: 'turnChosen', turn: 'b' }).preview).toBeNull();
+    expect(play(looking, { type: 'searchStarted', job: 3 }).preview).toBeNull();
+  });
+});
+
 describe('editing', () => {
   test('undo walks back one change at a time', () => {
     const edited = play(fromImage, { type: 'piecePlaced', square: 0, piece: '.' }, { type: 'boardCleared' });

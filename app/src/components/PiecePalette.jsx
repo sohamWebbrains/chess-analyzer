@@ -1,21 +1,11 @@
-import { defaultPieces } from 'react-chessboard';
-import { EMPTY_SQUARE, pieceName } from '../lib/pieceNames.js';
+import PieceButton from './PieceButton.jsx';
 
-const ROWS = ['KQRBNP', 'kqrbnp'];
-
-const drawPiece = (piece) => defaultPieces[`${piece < 'a' ? 'w' : 'b'}${piece.toUpperCase()}`]();
+const PIECES = [...'KQRBNP.kqrbnp'];
 
 export default function PiecePalette({ active, onPick }) {
-  const pieceButton = (piece, content) => (
-    <button key={piece} type="button" aria-label={pieceName(piece)} aria-pressed={piece === active} onClick={() => onPick(piece)}>
-      {content}
-    </button>
-  );
   return (
     <div className="palette" role="group" aria-label="Pieces">
-      {[...ROWS[0]].map((piece) => pieceButton(piece, drawPiece(piece)))}
-      {pieceButton(EMPTY_SQUARE, <span className="empty-piece">Empty</span>)}
-      {[...ROWS[1]].map((piece) => pieceButton(piece, drawPiece(piece)))}
+      {PIECES.map((piece) => <PieceButton key={piece} piece={piece} isPressed={piece === active} onPick={onPick} />)}
     </div>
   );
 }

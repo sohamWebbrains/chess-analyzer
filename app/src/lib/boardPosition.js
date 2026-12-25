@@ -1,5 +1,7 @@
+import { Chess } from 'chess.js';
+import { moveSquares } from './moveText.js';
 import { EMPTY_SQUARE } from './pieceNames.js';
-import { enPassantSquares, possibleCastling, problem, toFen } from './position.js';
+import { enPassantSquares, fromFen, possibleCastling, problem, toFen } from './position.js';
 
 const ALL_SURE = Array(64).fill(1);
 const UNSURE_BELOW = 0.9;
@@ -23,10 +25,11 @@ export function positionFromReading({ squares, bottom, turn }) {
     turn: turn ?? '',
     castling: possibleCastling(pieces, bottom),
     enPassant: '',
+    matchesPicture: true,
   };
 }
 
-export const positionFromFen = (parsed) => ({ ...parsed, confidence: ALL_SURE });
+export const positionFromFen = (parsed) => ({ ...parsed, confidence: ALL_SURE, matchesPicture: false });
 
 function dropImpossible(before, position) {
   const wasPossible = castlingChoices(before);
@@ -77,6 +80,14 @@ export function toggleCastling(position, right) {
 
 export function chooseEnPassant(position, enPassant) {
   return { ...position, enPassant };
+}
+
+export function playMove(position, move) {
+  const game = new Chess(fenOf(position));
+  game.move(moveSquares(move));
+  const next = fromFen(game.fen(), position.bottom);
+  const isSame = (square) => next.pieces[square] === position.pieces[square];
+  return { ...next, confidence: position.confidence.map((value, square) => (isSame(square) ? value : 1)), matchesPicture: false };
 }
 
 export function issueOf(position) {

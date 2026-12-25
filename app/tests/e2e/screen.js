@@ -19,6 +19,14 @@ export const square = (page, name) => page.locator(`[data-square="${name}"]`);
 export const piece = (page, name) => page.getByRole('group', { name: 'Pieces' }).getByRole('button', { name });
 export const button = (page, name) => page.getByRole('button', { name, exact: true });
 
+export const lines = (page) => page.getByRole('list', { name: 'Top moves' }).getByRole('listitem');
+
+export async function analyzeFen(page, text, seconds = '1 s') {
+  await loadFen(page, text);
+  await side(page, 'Think time', seconds).check();
+  await button(page, 'Best move').click();
+}
+
 export async function loadFen(page, text) {
   await page.getByLabel('Or a FEN').fill(text);
   await button(page, 'Load').click();

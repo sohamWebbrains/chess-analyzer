@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { Chessboard } from 'react-chessboard';
 import { fenOf, unsureSquares } from '../lib/boardPosition.js';
 import { EMPTY_SQUARE, pieceName } from '../lib/pieceNames.js';
 import { squareIndex, squareName } from '../lib/squares.js';
+import Board from './Board.jsx';
 import PiecePalette from './PiecePalette.jsx';
-
-const UNSURE = { boxShadow: 'inset 0 0 0 4px #e08a00' };
-const TARGET = { boxShadow: 'inset 0 0 0 4px #1a5fb4' };
+import { CHOSEN, styleSquares, UNSURE } from './squareStyles.js';
 
 function hint(brush, target, unsure) {
   if (target) return `Now pick the right piece for ${target}.`;
@@ -17,7 +15,7 @@ function hint(brush, target, unsure) {
   return `${unsure === 1 ? 'The orange square is' : `The ${unsure} orange squares are`} unsure. ${howTo}`;
 }
 
-export default function BoardEditor({ position, arrows, canUndo, onPlace, onUndo, onClear }) {
+export default function BoardEditor({ position, line, arrows, canUndo, onPlace, onUndo, onClear, children }) {
   const [brush, setBrush] = useState(null);
   const [target, setTarget] = useState(null);
   const { bottom } = position;
@@ -39,29 +37,23 @@ export default function BoardEditor({ position, arrows, canUndo, onPlace, onUndo
     act();
   };
 
-  const squareStyles = Object.fromEntries(unsure.map((square) => [square, UNSURE]));
-  if (target) squareStyles[target] = TARGET;
-
   return (
-    <section className="editor" aria-label="Board">
-      <Chessboard
-        options={{
-          position: fenOf(position),
-          boardOrientation: bottom === 'w' ? 'white' : 'black',
-          allowDragging: false,
-          allowDrawingArrows: false,
-          showAnimations: false,
-          squareStyles,
-          arrows,
-          onSquareClick: tapSquare,
-        }}
+    <>
+      <Board
+        fen={fenOf(position)}
+        bottom={bottom}
+        line={line}
+        arrows={arrows}
+        squareStyles={{ ...styleSquares(unsure, UNSURE), ...(target && { [target]: CHOSEN }) }}
+        onSquareClick={tapSquare}
       />
+      {children}
       <p className="hint">{hint(brush, target, unsure.length)}</p>
       <PiecePalette active={brush} onPick={pickPiece} />
       <div className="actions">
         <button type="button" disabled={!canUndo} onClick={leaveSquare(onUndo)}>Undo</button>
         <button type="button" onClick={leaveSquare(onClear)}>Clear board</button>
       </div>
-    </section>
+    </>
   );
 }

@@ -1,6 +1,6 @@
-export default function Choice({ label, name, value, options, onChoose }) {
+export default function Choice({ label, name, value, options, disabled, onChoose }) {
   return (
-    <fieldset className="choice">
+    <fieldset className="choice" disabled={disabled}>
       <legend>{label}</legend>
       {options.map(([option, text]) => (
         <label key={option}>
