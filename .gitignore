@@ -6,7 +6,9 @@ __pycache__/
 .venv/
 venv/
 training/lila/
+training/lucaschess/
 training/*.npz
 app/test-results/
 app/playwright-report/
 app/tests/shots/
+training/real/

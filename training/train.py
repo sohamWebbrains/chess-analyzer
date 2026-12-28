@@ -1,21 +1,86 @@
-import numpy as np, torch, time, torch.nn.functional as F
+import argparse
+import os
+import time
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+
 from model import SquareNet
-torch.set_num_threads(2); torch.manual_seed(0); rng = np.random.default_rng(0)
-def load(n): d = np.load(f'{n}.npz'); return d['x'], d['y']
-X, Y = load('train'); X = X.reshape(-1, 32, 32, 3); Y = Y.reshape(-1)
-keep = (Y != 0) | (rng.random(len(Y)) < .35); X, Y = X[keep], Y[keep]      # thin out empty squares
-m = SquareNet().to(memory_format=torch.channels_last); print('params', sum(p.numel() for p in m.parameters()), 'squares', len(Y), flush=True)
-EP, B = 7, 256; steps = EP * (len(Y)//B); opt = torch.optim.AdamW(m.parameters(), 1e-3, weight_decay=1e-2); sch = torch.optim.lr_scheduler.OneCycleLR(opt, 4e-3, total_steps=steps)
-T = lambda a: torch.from_numpy(a).permute(0, 3, 1, 2).float().contiguous(memory_format=torch.channels_last)
-def test(n):
-    x, y = load(n); m.eval()
-    with torch.no_grad(): p = torch.cat([m(T(b)).argmax(1) for b in np.array_split(x.reshape(-1, 32, 32, 3), 60)]).numpy().reshape(y.shape)
-    ok = p == y; m.train(); return f'{n}: square {ok.mean():.4%} board {ok.all(1).mean():.1%} within-1 {(ok.sum(1)>=63).mean():.1%}'
-t = time.time()
-for e in range(EP):
-    idx = rng.permutation(len(Y))
-    for i in range(len(Y)//B):
-        j = np.sort(idx[i*B:(i+1)*B]); x = T(X[j]); gain = 1 + (torch.rand(B, 1, 1, 1)-.5)*.4; x = ((x-127.5)*gain + 127.5 + (torch.rand(B, 3, 1, 1)-.5)*36).clamp(0, 255)
-        loss = F.cross_entropy(m(x), torch.from_numpy(Y[j]).long(), label_smoothing=.02); opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); sch.step()
-    print(e+1, round(time.time()-t), 's', round(loss.item(), 4), test('seen'), '|', test('unseen'), flush=True)
-torch.save(m.state_dict(), 'squarenet.pt')
+
+BATCH = 256
+KEPT_FOR_CHECK = 6000
+THREADS = max(1, (os.cpu_count() or 2) // 2)
+
+
+def to_input(squares):
+    return torch.from_numpy(squares).permute(0, 3, 1, 2).float().contiguous(memory_format=torch.channels_last)
+
+
+def vary(x):
+    count = len(x)
+    gain = 1 + (torch.rand(count, 1, 1, 1) - .5) * .4
+    x = (x - 127.5) * gain + 127.5 + (torch.rand(count, 3, 1, 1) - .5) * 36
+    return (x + torch.randn_like(x) * torch.rand(count, 1, 1, 1) * 6).clamp(0, 255)
+
+
+def load(paths):
+    parts = []
+    for path in paths:
+        with np.load(path) as data:
+            parts.append((data['x'], data['y'], data['styles'].tolist()))
+    squares, labels = (np.concatenate([part[index] for part in parts]) for index in (0, 1))
+    return squares, labels, [style for part in parts for style in part[2]]
+
+
+def accuracy(model, squares, labels):
+    model.eval()
+    with torch.inference_mode():
+        read = torch.cat([model(to_input(part)).argmax(1) for part in np.array_split(squares, 12)]).numpy()
+    model.train()
+    return (read == labels).mean()
+
+
+def main():
+    options = argparse.ArgumentParser()
+    options.add_argument('--data', nargs='+', default=['train.npz'])
+    options.add_argument('--epochs', type=int, default=8)
+    options.add_argument('--start')
+    options.add_argument('--fastest', type=float, default=4e-3)
+    options.add_argument('--out', default='squarenet.pt')
+    chosen = options.parse_args()
+
+    torch.set_num_threads(THREADS)
+    torch.manual_seed(0)
+    rng = np.random.default_rng(0)
+    squares, labels, styles = load(chosen.data)
+    check, learn = np.split(rng.permutation(len(labels)), [KEPT_FOR_CHECK])
+    check_squares, check_labels = squares[check], labels[check]
+
+    model = SquareNet().to(memory_format=torch.channels_last)
+    if chosen.start:
+        model.load_state_dict(torch.load(chosen.start)['weights'])
+    batches = len(learn) // BATCH
+    optimizer = torch.optim.AdamW(model.parameters(), 1e-3, weight_decay=1e-2)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, chosen.fastest, total_steps=chosen.epochs * batches)
+    print(f'{sum(p.numel() for p in model.parameters())} parameters, {len(learn)} squares, {len(styles)} styles', flush=True)
+
+    start = time.time()
+    for epoch in range(chosen.epochs):
+        order, total = rng.permutation(learn), 0
+        for batch in range(batches):
+            picked = np.sort(order[batch * BATCH:(batch + 1) * BATCH])
+            scores = model(vary(to_input(squares[picked])))
+            loss = F.cross_entropy(scores, torch.from_numpy(labels[picked]).long(), label_smoothing=.02)
+            optimizer.zero_grad(set_to_none=True)
+            loss.backward()
+            optimizer.step()
+            schedule.step()
+            total += loss.item()
+        checked = accuracy(model, check_squares, check_labels)
+        print(f'round {epoch + 1}: {time.time() - start:.0f} s, loss {total / batches:.4f}, checked squares {checked:.3%}', flush=True)
+    torch.save({'weights': model.state_dict(), 'styles': styles}, chosen.out)
+
+
+if __name__ == '__main__':
+    main()

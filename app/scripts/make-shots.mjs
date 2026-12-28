@@ -11,14 +11,15 @@ const { values: options } = parseArgs({
     seed: { type: 'string', default: '1' },
     out: { type: 'string', default: fileURLToPath(new URL('../tests/shots', import.meta.url)) },
     open: { type: 'boolean', default: false },
+    styles: { type: 'string' },
   },
 });
 
 const LILA = new URL('../../training/lila/public/', import.meta.url);
 const WORKERS = 5;
 const LETTERS = [...'PNBRQKpnbrqk'];
-const NOT_PIECES = ['disguised', 'mono', 'horsey', 'letter', 'shapes', 'xkcd', 'pixel', 'icpieces', 'monarchy', 'shahi-ivory-brown'];
-const UNFAMILIAR = ['staunty', 'chessnut', 'california', 'leipzig', 'rhosgfx'];
+const NOT_PIECES = ['disguised', 'horsey', 'letter', 'mono', 'shahi-ivory-brown', 'shapes'];
+const UNFAMILIAR = [...NOT_PIECES, 'reillycraig', 'riohacha'];
 const OPEN = ['cburnett', 'merida', 'chessnut', 'rhosgfx', 'fantasy', 'spatial', 'celtic', 'mpchess'];
 const DEVICES = [
   { width: 1920, height: 1080, scale: 1 },
@@ -54,9 +55,11 @@ function createRandom(seed) {
 const toDataUrl = async (url, type) => `data:${type};base64,${(await readFile(url)).toString('base64')}`;
 
 async function loadArt(style) {
+  const files = await readdir(new URL(`piece/${style}/`, LILA));
   const entries = LETTERS.map(async (letter) => {
-    const name = `${letter < 'a' ? 'w' : 'b'}${letter.toUpperCase()}.svg`;
-    return [letter, await toDataUrl(new URL(`piece/${style}/${name}`, LILA), 'image/svg+xml')];
+    const name = `${letter < 'a' ? 'w' : 'b'}${letter.toUpperCase()}`;
+    const file = files.find((other) => other.startsWith(`${name}.`));
+    return [letter, await toDataUrl(new URL(`piece/${style}/${file}`, LILA), file.endsWith('.webp') ? 'image/webp' : 'image/svg+xml')];
   });
   return Object.fromEntries(await Promise.all(entries));
 }
@@ -130,7 +133,7 @@ async function capture(browser, shot, art) {
 
 const random = createRandom(Number(options.seed));
 const allStyles = (await readdir(new URL('piece/', LILA))).filter((name) => !NOT_PIECES.includes(name));
-const styles = options.open ? OPEN : allStyles;
+const styles = options.styles?.split(',') ?? (options.open ? OPEN : allStyles);
 const boardFiles = options.open ? [] : (await readdir(new URL('images/board/', LILA)))
   .filter((name) => /^[a-z0-9-]+\.(jpg|png)$/.test(name) && !name.startsWith('horsey'));
 const textures = await Promise.all(boardFiles.map((name) => toDataUrl(new URL(`images/board/${name}`, LILA), name.endsWith('png') ? 'image/png' : 'image/jpeg')));

@@ -1,6 +1,12 @@
+import { statSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { analyzeFen, button, fen, loadFen, MATE_IN_ONE, MATE_IN_ONE_FEN, openPicture, SLOW, status } from './screen.js';
 import { serveSite } from './site.js';
+
+const sizeOf = (path) => statSync(new URL(`../../${path}`, import.meta.url)).size;
+const MODEL_BYTES = sizeOf('public/model/squarenet.onnx');
+const RUNTIME_BYTES = sizeOf('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm');
+const MODEL_PERCENT = Math.floor((MODEL_BYTES / (MODEL_BYTES + RUNTIME_BYTES)) * 100);
 
 const saved = (page) => page.getByText('This app works without internet.');
 const updateReady = (page) => page.getByText('Update ready.');
@@ -77,7 +83,7 @@ test.describe('on a slow connection', () => {
       await route.continue();
     });
     await page.goto('/');
-    const progress = page.getByRole('progressbar', { name: 'Getting the board reader ready: 3%.' });
+    const progress = page.getByRole('progressbar', { name: `Getting the board reader ready: ${MODEL_PERCENT}%.` });
     await expect(progress).toBeVisible(SLOW);
     release();
     await expect(page.getByRole('progressbar')).toBeHidden(SLOW);

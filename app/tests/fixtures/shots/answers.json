@@ -34,7 +34,7 @@
   {
     "file": "002-chessnut.png",
     "style": "chessnut",
-    "familiar": false,
+    "familiar": true,
     "pieces": "R.BK..NRP..P..PPNP...P..q.P.......p........p..p.pB..p.bQrnbk.r..",
     "bottom": "b",
     "turn": "b",
@@ -50,7 +50,7 @@
   {
     "file": "003-rhosgfx.jpg",
     "style": "rhosgfx",
-    "familiar": false,
+    "familiar": true,
     "pieces": "rn.r..k.pb...pp..ppq.n..QN.pP.PpP....b...R.....P..P.PB......KBNR",
     "bottom": "w",
     "turn": "b",
@@ -126,5 +126,21 @@
     },
     "width": 2880,
     "height": 1800
+  },
+  {
+    "file": "008-letter.png",
+    "style": "letter",
+    "familiar": false,
+    "pieces": "......NR.....K.......PPB.....pb...n.pk.P........r.p..npp..r..b..",
+    "bottom": "b",
+    "turn": "w",
+    "showsTurn": true,
+    "box": {
+      "x": 0,
+      "y": 192,
+      "size": 720
+    },
+    "width": 720,
+    "height": 1600
   }
 ]

@@ -14,8 +14,9 @@ for (const shot of shots.filter(({ familiar }) => !familiar)) {
     await side(page, 'To move', shot.turn === 'w' ? 'White' : 'Black').check();
 
     const read = fromFen(await fen(page).textContent(), shot.bottom).pieces;
-    for (const index of read.keys()) {
-      if (read[index] === shot.pieces[index]) continue;
+    const misread = [...read.keys()].filter((index) => read[index] !== shot.pieces[index]);
+    expect(misread.length).toBeGreaterThan(0);
+    for (const index of misread) {
       await square(page, squareName(index, shot.bottom)).click();
       await piece(page, pieceName(shot.pieces[index])).click();
     }

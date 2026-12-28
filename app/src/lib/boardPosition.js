@@ -4,7 +4,7 @@ import { EMPTY_SQUARE } from './pieceNames.js';
 import { enPassantSquares, fromFen, possibleCastling, problem, toFen } from './position.js';
 
 const ALL_SURE = Array(64).fill(1);
-const UNSURE_BELOW = 0.9;
+export const UNSURE_BELOW = 0.9;
 
 const otherSide = (side) => (side === 'w' ? 'b' : 'w');
 

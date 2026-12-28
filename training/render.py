@@ -1,63 +1,260 @@
-"""Draw random chessboards the way websites do, and cut them into labelled squares."""
-import io, random, pathlib, chess, numpy as np, cairosvg, cv2
-from PIL import Image
-ROOT = pathlib.Path(__file__).parent/'lila/public'                          # see README, step 1
-CLASSES = ['.', 'P','N','B','R','Q','K','p','n','b','r','q','k']          # index = model output
-SKIP = {'disguised','mono','horsey','letter','shapes','xkcd','pixel','icpieces','monarchy','shahi-ivory-brown'}
-HOLDOUT = ['staunty','chessnut','california','leipzig','rhosgfx']          # never seen in training
-SETS = [p.name for p in sorted((ROOT/'piece').iterdir()) if p.name not in SKIP]
-TRAIN = [s for s in SETS if s not in HOLDOUT]
-PX = 96
-def load(s):
-    out = {}
-    for c in CLASSES[1:]:
-        f = ROOT/'piece'/s/f"{'w' if c.isupper() else 'b'}{c.upper()}.svg"
-        im = Image.open(io.BytesIO(cairosvg.svg2png(url=str(f), output_width=PX, output_height=PX))).convert('RGBA').resize((PX, PX))
-        out[c] = np.asarray(im)
-    return out
-TEX = [cv2.resize(cv2.imread(str(p))[:, :, ::-1], (PX*8, PX*8), interpolation=cv2.INTER_AREA)
-       for p in sorted((ROOT/'images/board').glob('*.*'))
-       if not any(k in p.name for k in ('thumb','orig','horsey','move','select'))]
-THEMES = [((240,217,181),(181,136,99)),((235,236,208),(115,149,82)),((222,227,230),(140,162,173)),((255,255,255),(170,170,170))]
-def colours(r):
-    if r.random() < .5: return THEMES[r.randrange(len(THEMES))]
-    h = r.randrange(180); a = np.uint8([[[h, r.randrange(0,60), r.randrange(215,256)], [(h+r.randrange(-12,13))%180, r.randrange(20,150), r.randrange(95,185)]]])
-    b = cv2.cvtColor(a, cv2.COLOR_HSV2RGB)[0]; return tuple(map(int,b[0])), tuple(map(int,b[1]))
-def position(r):
-    if r.random() < .5:                                                   # real-looking: random legal play
-        b = chess.Board()
-        for _ in range(r.randrange(0, 90)):
-            m = list(b.legal_moves)
-            if not m: break
-            b.push(r.choice(m))
-        g = [(b.piece_at(chess.square(f, 7-k)).symbol() if b.piece_at(chess.square(f, 7-k)) else '.') for k in range(8) for f in range(8)]
-        return g if r.random() < .5 else g[::-1]
-    return [r.choice(CLASSES[1:]) if r.random() < .6 else '.' for _ in range(64)]   # balanced: rare pieces too
-def board(pieces, r, grid=None):
-    if r.random() < .35: img = TEX[r.randrange(len(TEX))].copy()
+import chess
+import cv2
+import numpy as np
+
+from skins import new_skin, random_colour
+from styles import ART, CLASSES, PUBLIC
+
+SIDE = ART * 8
+SQUARE = 32
+NOT_BOARDS = ('horsey', 'move', 'orig', 'select', 'thumb')
+THEMES = [((240, 217, 181), (181, 136, 99)), ((235, 236, 208), (115, 149, 82)), ((222, 227, 230), (140, 162, 173)),
+          ((255, 255, 255), (170, 170, 170)), ((232, 235, 239), (125, 135, 150)), ((236, 236, 236), (90, 90, 90))]
+HIGHLIGHTS = [(255, 255, 50), (155, 199, 0), (100, 180, 255), (235, 97, 80), (20, 85, 30), (255, 170, 0)]
+ARROWS = [(21, 120, 27), (255, 170, 0), (136, 32, 32), (0, 48, 136), (155, 199, 0)]
+BADGES = [(27, 172, 166), (149, 183, 118), (247, 198, 49), (229, 143, 42), (202, 52, 49), (92, 139, 176)]
+
+
+def load_textures():
+    paths = [path for path in sorted((PUBLIC / 'images/board').glob('*.*')) if not any(word in path.name for word in NOT_BOARDS)]
+    return [cv2.resize(cv2.imread(str(path))[..., ::-1], (SIDE, SIDE), interpolation=cv2.INTER_AREA) for path in paths]
+
+
+def cell(image, square):
+    top, left = (square // 8) * ART, (square % 8) * ART
+    return image[top:top + ART, left:left + ART]
+
+
+def centre(square):
+    return (square % 8) * ART + ART // 2, (square // 8) * ART + ART // 2
+
+
+def played_position(rng):
+    board = chess.Board()
+    for _ in range(rng.randrange(0, 90)):
+        moves = list(board.legal_moves)
+        if not moves:
+            break
+        board.push(rng.choice(moves))
+    pieces = [board.piece_at(chess.square(square % 8, 7 - square // 8)) for square in range(64)]
+    letters = [piece.symbol() if piece else '.' for piece in pieces]
+    return letters if rng.random() < .5 else letters[::-1]
+
+
+def random_position(rng):
+    if rng.random() < .5:
+        return played_position(rng)
+    return [rng.choice(CLASSES[1:]) if rng.random() < .6 else '.' for _ in range(64)]
+
+
+def random_theme(rng):
+    if rng.random() < .5:
+        return rng.choice(THEMES)
+    hue, light, dark = rng.randrange(180), rng.randrange(215, 256), rng.randrange(95, 185)
+    pair = np.uint8([[[hue, rng.randrange(0, 60), light], [(hue + rng.randrange(-12, 13)) % 180, rng.randrange(20, 150), dark]]])
+    return cv2.cvtColor(pair, cv2.COLOR_HSV2RGB)[0]
+
+
+def draw_surface(textures, rng, strong):
+    if rng.random() < .35:
+        surface = rng.choice(textures).copy()
+        if strong and rng.random() < .4:
+            surface = cv2.cvtColor(surface, cv2.COLOR_RGB2HSV)
+            surface[..., 0] = (surface[..., 0].astype(int) + rng.randrange(180)) % 180
+            surface = cv2.cvtColor(surface, cv2.COLOR_HSV2RGB)
+        return surface
+    if strong and rng.random() < .35:
+        light, dark = random_colour(rng, .7, 1) * 255, random_colour(rng, .28, .62) * 255
     else:
-        l, d = colours(r); img = np.empty((PX*8, PX*8, 3), np.uint8)
-        for k in range(64): y, x = divmod(k, 8); img[y*PX:(y+1)*PX, x*PX:(x+1)*PX] = l if (x+y) % 2 == 0 else d
-    grid = grid or position(r); hl = set(r.sample(range(64), 2)) if r.random() < .7 else set()
-    tint = np.array(r.choice([(255,255,50),(155,199,0),(100,180,255),(235,97,80)])); al = r.uniform(.3,.6); sc = r.uniform(.84, 1.0)
-    fs = r.uniform(.45,.8); coords = r.random() < .7; ink = r.choice([(80,80,80),(250,250,250),(40,70,40)])
-    n = int(PX*sc); off = (PX-n)//2; cache = {}
-    for k, c in enumerate(grid):
-        y, x = divmod(k, 8); s = img[y*PX:(y+1)*PX, x*PX:(x+1)*PX]
-        if k in hl: s[:] = (s*(1-al) + tint*al).astype(np.uint8)
-        if coords and x == (0 if fs > .6 else 7): cv2.putText(s, str(8-y), (3 if fs > .6 else PX-17, 21), 0, fs, ink, 1+(fs>.65), cv2.LINE_AA)
-        if coords and y == 7: cv2.putText(s, 'abcdefgh'[x], (PX-17 if fs > .6 else 3, PX-6), 0, fs, ink, 1+(fs>.65), cv2.LINE_AA)
-        if c != '.':
-            if c not in cache: cache[c] = cv2.resize(pieces[c], (n, n), interpolation=cv2.INTER_AREA)
-            p = cache[c]; a = p[:, :, 3:].astype(np.uint16); t = s[off:off+n, off:off+n]; t[:] = (p[:, :, :3]*a + t*(255-a))//255
-        elif r.random() < .06: cv2.circle(s, (PX//2, PX//2), int(PX*r.uniform(.12,.17)), tuple(int(v*.75) for v in s[PX//2, 8]), -1, cv2.LINE_AA)   # legal-move dot
-    if r.random() < .15:                                                  # analysis arrow
-        a, b = [(r.randrange(8)*PX+PX//2, r.randrange(8)*PX+PX//2) for _ in 'ab']; o = img.copy()
-        cv2.arrowedLine(o, a, b, r.choice([(20,120,30),(240,160,30),(200,30,30)]), 14, cv2.LINE_AA, tipLength=.15); img = cv2.addWeighted(o, .65, img, .35, 0)
-    return img, grid
-def squares(img, r, size=32, jitter=.04):
-    q = r.randrange(24, PX+1); im = cv2.resize(img, (q*8, q*8), interpolation=cv2.INTER_AREA)
-    if r.random() < .5: im = cv2.imdecode(cv2.imencode('.jpg', im, [1, r.randrange(45, 95)])[1], 1)
-    dx, dy = r.uniform(-jitter, jitter)*q, r.uniform(-jitter, jitter)*q; z = 1 + r.uniform(-.006, .006)
-    M = np.float32([[size/q*z, 0, dx], [0, size/q*z, dy]]); out = cv2.warpAffine(im, M, (size*8, size*8), flags=cv2.INTER_AREA if q > size else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-    return out.reshape(8, size, 8, size, 3).transpose(0, 2, 1, 3, 4).reshape(64, size, size, 3)
+        light, dark = random_theme(rng)
+    surface = np.empty((SIDE, SIDE, 3), np.uint8)
+    for square in range(64):
+        cell(surface, square)[:] = dark if (square // 8 + square) % 2 else light
+    if strong and rng.random() < .1:
+        slope = np.linspace(1 - rng.uniform(0, .25), 1 + rng.uniform(0, .25), ART, dtype=np.float32)
+        surface = (surface * np.tile(slope, 8)[:, None, None]).clip(0, 255).astype(np.uint8)
+    return surface
+
+
+def rough_pattern(rng):
+    noise = np.random.default_rng(rng.getrandbits(32))
+    kind = rng.choice(['stone', 'grain', 'hatch'])
+    if kind == 'hatch':
+        side = np.arange(SIDE, dtype=np.float32)
+        angle, width = rng.choice([0, .785, 1.571, 2.356, rng.uniform(0, 3.14)]), rng.uniform(6, 22)
+        return np.sin((side[None] * np.cos(angle) + side[:, None] * np.sin(angle)) * 6.283 / width)
+    rows, columns = (SIDE // 40, SIDE // 3) if kind == 'grain' else (SIDE // 4, SIDE // 4)
+    fine = cv2.resize(noise.normal(size=(rows, columns)).astype(np.float32), (SIDE, SIDE), interpolation=cv2.INTER_LINEAR)
+    broad = cv2.resize(noise.normal(size=(24, 24)).astype(np.float32), (SIDE, SIDE), interpolation=cv2.INTER_CUBIC)
+    pattern = fine * rng.uniform(.3, 1) + broad * rng.uniform(0, 1)
+    return pattern.T if kind == 'grain' and rng.random() < .5 else pattern
+
+
+def roughen(surface, rng):
+    pattern = rough_pattern(rng) * rng.uniform(5, 45)
+    chosen = rng.choice(['all', 'light', 'dark'])
+    if chosen != 'all':
+        cells = np.add.outer(np.arange(8), np.arange(8)) % 2 == (chosen == 'dark')
+        pattern = pattern * np.kron(cells, np.ones((ART, ART), np.float32))
+    return (surface + pattern[..., None]).clip(0, 255).astype(np.uint8)
+
+
+def draw_cell_edges(surface, rng):
+    shift, width = rng.uniform(-60, 60), rng.randrange(1, 5)
+    inside = np.zeros((ART, ART), np.float32)
+    inside[width:-width, width:-width] = 1
+    return (surface + (1 - np.tile(inside, (8, 8)))[..., None] * shift).clip(0, 255).astype(np.uint8)
+
+
+def blend(target, colour, share):
+    target[:] = (target * (1 - share) + np.float32(colour) * share).astype(np.uint8)
+
+
+def highlight(image, rng, strong):
+    if rng.random() < .7:
+        colour = rng.choice(HIGHLIGHTS)
+        if strong and rng.random() < .4:
+            colour = random_colour(rng, .15, .95) * 255
+        share = rng.uniform(.25, .85) if strong else rng.uniform(.3, .6)
+        for square in rng.sample(range(64), 2):
+            blend(cell(image, square), colour, share)
+    if strong and rng.random() < .15:
+        colour, share = rng.choice(HIGHLIGHTS), rng.uniform(.5, .85)
+        for square in rng.sample(range(64), rng.randrange(1, 7)):
+            blend(cell(image, square), colour, share)
+
+
+def check_glow(image, square):
+    side = np.linspace(-1, 1, ART, dtype=np.float32)
+    distance = np.hypot(*np.meshgrid(side, side)) / 1.4142
+    share = np.interp(distance, [0, .25, .89, 1], [1, 1, 0, 0])[..., None]
+    target = cell(image, square)
+    target[:] = (target * (1 - share) + np.float32([235, 0, 0]) * share).astype(np.uint8)
+
+
+def draw_coordinates(image, rng, strong):
+    if rng.random() >= .7:
+        return
+    size = rng.uniform(.45, .8)
+    ink = rng.choice([(80, 80, 80), (250, 250, 250), (40, 70, 40)])
+    if strong and rng.random() < .5:
+        ink = tuple(map(int, random_colour(rng, 0, 1) * 255))
+    face = rng.choice([cv2.FONT_HERSHEY_SIMPLEX, cv2.FONT_HERSHEY_DUPLEX, cv2.FONT_HERSHEY_COMPLEX]) if strong else 0
+    on_left, thickness = size > .6, 1 + (size > .65)
+    letters, digits = ('abcdefgh', '87654321') if rng.random() < .5 else ('hgfedcba', '12345678')
+    for place in range(8):
+        rank_cell, file_cell = cell(image, place * 8 + (0 if on_left else 7)), cell(image, 56 + place)
+        rank_spot, file_spot = (3 if on_left else ART - 17, 21), (ART - 17 if on_left else 3, ART - 6)
+        for target, text, spot in ((rank_cell, digits[place], rank_spot), (file_cell, letters[place], file_spot)):
+            drawn = target.copy()
+            cv2.putText(drawn, text, spot, face, size, ink, thickness, cv2.LINE_AA)
+            target[:] = drawn
+
+
+def place_piece(target, piece, shift, shadow):
+    height, width = piece.shape[:2]
+    top, left = (ART - height) // 2 + shift, (ART - width) // 2
+    skip_top, skip_left = max(0, -top), max(0, -left)
+    top, left = max(0, top), max(0, left)
+    part = piece[skip_top:skip_top + ART - top, skip_left:skip_left + ART - left]
+    area = target[top:top + part.shape[0], left:left + part.shape[1]]
+    alpha = part[..., 3:].astype(np.uint16)
+    if shadow:
+        dark = np.roll(cv2.GaussianBlur(part[..., 3], (0, 0), shadow['blur']), shadow['offset'], (0, 1))[..., None]
+        area[:] = (area * (1 - dark / 255 * shadow['share'])).astype(np.uint8)
+    area[:] = (part[..., :3] * alpha + area * (255 - alpha)) // 255
+
+
+def draw_pieces(image, letters, skin, rng, strong):
+    width = rng.uniform(.74, 1.04) if strong else rng.uniform(.84, 1)
+    height = width * (rng.uniform(.94, 1.06) if strong else 1)
+    shift = rng.randrange(-4, 5) if strong else 0
+    shadow = None
+    if strong and rng.random() < .2:
+        offset = (rng.randrange(0, 6), rng.randrange(-4, 5))
+        shadow = {'blur': rng.uniform(1, 4), 'offset': offset, 'share': rng.uniform(.2, .6)}
+    size = (int(ART * width), int(ART * height))
+    sized = {letter: cv2.resize(skin[letter], size, interpolation=cv2.INTER_AREA) for letter in set(letters) - {'.'}}
+    for square, letter in enumerate(letters):
+        if letter != '.':
+            place_piece(cell(image, square), sized[letter], shift, shadow)
+
+
+def draw_move_hints(image, letters, rng, strong):
+    if strong and rng.random() < .5:
+        return
+    for square, letter in enumerate(letters):
+        if letter == '.' and rng.random() < .06:
+            target = cell(image, square)
+            colour = tuple(int(value * .75) for value in target[ART // 2, 8])
+            dot = target.copy()
+            cv2.circle(dot, (ART // 2, ART // 2), int(ART * rng.uniform(.12, .17)), colour, -1, cv2.LINE_AA)
+            target[:] = dot
+        elif strong and letter != '.' and rng.random() < .04:
+            ring = cell(image, square).copy()
+            cv2.circle(ring, (ART // 2, ART // 2), int(ART * .45), tuple(int(value * .7) for value in ring[2, 2]), int(ART * .08), cv2.LINE_AA)
+            blend(cell(image, square), ring, .8)
+
+
+def draw_arrows(image, rng, strong):
+    if rng.random() >= .15:
+        return image
+    drawn, share = image.copy(), rng.uniform(.4, .85) if strong else .65
+    for _ in range(rng.randrange(1, 4) if strong else 1):
+        start, end = (centre(rng.randrange(64)) for _ in range(2))
+        colour, width = rng.choice(ARROWS), rng.randrange(8, 20) if strong else 14
+        cv2.arrowedLine(drawn, start, end, colour, width, cv2.LINE_AA, tipLength=.15)
+    return cv2.addWeighted(drawn, share, image, 1 - share, 0)
+
+
+def draw_badge(image, rng):
+    x, y = centre(rng.randrange(64))
+    spot = (x + int(ART * rng.uniform(.3, .5)), y - int(ART * rng.uniform(.3, .5)))
+    cv2.circle(image, spot, int(ART * rng.uniform(.15, .22)), rng.choice(BADGES), -1, cv2.LINE_AA)
+    cv2.putText(image, rng.choice(['!', '?', '!!', '??', '+']), (spot[0] - 9, spot[1] + 8), 0, .7, (255, 255, 255), 2, cv2.LINE_AA)
+
+
+def draw_board(art, textures, rng, strong=True, other=None):
+    letters = random_position(rng)
+    image = draw_surface(textures, rng, strong)
+    if strong and rng.random() < .3:
+        image = roughen(image, rng)
+    if strong and rng.random() < .08:
+        image = draw_cell_edges(image, rng)
+    highlight(image, rng, strong)
+    if strong and rng.random() < .15:
+        kings = [square for square, letter in enumerate(letters) if letter in 'Kk']
+        check_glow(image, rng.choice(kings or range(64)))
+    draw_coordinates(image, rng, strong)
+    draw_pieces(image, letters, new_skin(art, rng, other) if strong else art, rng, strong)
+    draw_move_hints(image, letters, rng, strong)
+    image = np.ascontiguousarray(draw_arrows(image, rng, strong))
+    if strong and rng.random() < .15:
+        draw_badge(image, rng)
+    return image, letters
+
+
+def wear(image, rng):
+    if rng.random() < .3:
+        image = cv2.GaussianBlur(image, (0, 0), rng.uniform(.3, .035 * image.shape[0] / 8))
+    if rng.random() < .35:
+        contrast, light = rng.uniform(.65, 1.3), rng.uniform(-30, 30)
+        image = ((image.astype(np.float32) - 127.5) * contrast + 127.5 + light).clip(0, 255).astype(np.uint8)
+    if rng.random() < .08:
+        image = cv2.cvtColor(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY), cv2.COLOR_GRAY2RGB)
+    return image
+
+
+def cut_board(image, rng, strong=True, jitter=.04):
+    size = rng.randrange(20 if strong else 24, ART + 1)
+    image = cv2.resize(image, (size * 8, size * 8), interpolation=cv2.INTER_AREA)
+    if strong:
+        image = wear(image, rng)
+    if rng.random() < .5:
+        quality = rng.randrange(35 if strong else 45, 95)
+        image = cv2.imdecode(cv2.imencode('.jpg', image, [cv2.IMWRITE_JPEG_QUALITY, quality])[1], cv2.IMREAD_COLOR)
+    zoom = SQUARE / size * (1 + rng.uniform(-.006, .006))
+    move = np.float32([[zoom, 0, rng.uniform(-jitter, jitter) * size], [0, zoom, rng.uniform(-jitter, jitter) * size]])
+    smoothing = cv2.INTER_AREA if size > SQUARE else cv2.INTER_LINEAR
+    board = cv2.warpAffine(image, move, (SQUARE * 8, SQUARE * 8), flags=smoothing, borderMode=cv2.BORDER_REPLICATE)
+    return board.reshape(8, SQUARE, 8, SQUARE, 3).transpose(0, 2, 1, 3, 4).reshape(64, SQUARE, SQUARE, 3)

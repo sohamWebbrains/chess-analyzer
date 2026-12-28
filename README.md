@@ -76,41 +76,87 @@ The app icons are drawn from `app/public/icon.svg`. After changing it, run `node
 
 ## Measure the board reading
 
-This needs the Lichess pieces: do the `git clone` and `sparse-checkout` steps from the next section first. Python is not needed.
-Then, inside `app`:
+First set up the training folder, as in the next section. Then, inside `app`:
 
     node scripts/make-shots.mjs --count 120 --seed 1
     node scripts/check-shots.mjs
 
-The first line draws full-page screenshots with known answers into `app/tests/shots`. The second reads them and reports
-accuracy and speed. The small set in `app/tests/fixtures/shots` uses openly licensed pieces only and runs with `npm run e2e`.
+The first line draws full-page screenshots with known answers into `app/tests/shots`. The second reads them in the real app
+and reports accuracy and speed. The small set in `app/tests/fixtures/shots` uses openly licensed pieces only and runs with
+`npm run e2e`.
+
+To see the accuracy per piece style and the most common mix-ups, run this inside `training`:
+
+    .venv/bin/python evaluate.py
+
+### Use your own screenshots
+
+Drawn screenshots can flatter the result, so real ones decide. Take them by hand: Chess.com does not allow automated copying of
+its pages, and Lichess asks people not to use browser automation.
+
+1. Put at least 40 screenshots in `training/real/test`. Mix sites, piece styles, desktop and phone.
+2. Add a file `labels.csv` in the same folder, with one line per screenshot:
+
+        file,fen,bottom,style
+        lichess-1.png,r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3,w,lichess cburnett
+        chesscom-phone-1.png,6k1/5ppp/8/8/8/8/5PPP/3R2K1 b - - 0 1,b,chess.com neo
+
+   `bottom` is `w` or `b`. `style` is any name, and results are grouped by it. Copy the FEN from the site's analysis page, or open the
+   screenshot in this app, fix it, and press Copy FEN.
+3. Inside `app`, run `node scripts/check-shots.mjs ../training/real/test`.
+
+These screenshots are for testing only and stay out of git, because they can show names and artwork.
 
 ## Train the model again
 
-A trained model is already in `app/public/model`. Retrain when you add piece styles.
+A trained model is already in `app/public/model`, with its weights in `training/squarenet.pt`. Retrain when you add piece styles.
+It needs Python 3.12, Node.js, about 3 GB of disk, and no graphics card.
 
     cd training
-    pip install -r requirements.txt
+    python3 -m venv .venv
+    .venv/bin/pip install --index-url https://download.pytorch.org/whl/cpu torch
+    .venv/bin/pip install -r requirements.txt
     git clone --depth 1 --filter=blob:none --sparse https://github.com/lichess-org/lila.git
-    cd lila && git sparse-checkout set public/piece public/images/board && cd ..
-    python make_data.py
-    python train.py
-    python export.py
+    git -C lila sparse-checkout set public/piece public/images/board
+    git clone --depth 1 --filter=blob:none --sparse https://github.com/lukasmonk/lucaschessR2.git lucaschess
+    git -C lucaschess sparse-checkout set --no-cone '/Resources/Pieces/*' /LICENSE
+    .venv/bin/python -m unittest
+    .venv/bin/python make_data.py
+    .venv/bin/python train.py
+    .venv/bin/python export.py
 
-CairoSVG needs the Cairo library. On Windows, running the training inside WSL is the simplest way to get it.
+`export.py` stops if the browser file and the trained weights give different answers. CairoSVG needs the Cairo library. On Windows,
+running the training inside WSL is the simplest way to get it.
 
-To add a piece style, put 12 SVG files (`wK.svg`, `bP.svg` and so on) in a new folder under `lila/public/piece`.
+- Drawing the data takes a few minutes. Training from scratch takes one to two hours on an 8-core laptop. The shipped model was trained
+  in several rounds, so a single run may score a little differently. To improve the shipped model
+  instead, use `train.py --start squarenet.pt --fastest 2e-3 --epochs 4`, which takes about half an hour.
+- To compare two versions fairly, use `make_data.py --styles compare`. It leaves five styles out of training, and `evaluate.py` reports
+  them as "held out".
+- To train on openly licensed Lichess styles only, use `make_data.py --styles open`.
+- To add a Lichess-like style, put 12 SVG files (`wK.svg`, `bP.svg` and so on) in a new folder under `lila/public/piece`.
+- To add a style you only have screenshots of, put them with a `labels.csv` in `training/real/train`, run `cut_real.py`, then
+  `train.py --data train.npz real.npz`. Never reuse the test screenshots: `cut_real.py` refuses them. Check first that the site's
+  terms allow it. Chess.com's terms do not allow automated collection of its content to build AI models.
 
 ## Limits
 
 - Reads flat digital boards, not photos of a real board.
-- Reliable only for piece styles in the training data. Chess.com styles are not included yet.
+- Most reliable for the 55 piece styles it was trained on. Five Lichess styles kept out of a trial version still read 99.7% of
+  squares right.
+- Chess.com's own pieces were not used for training, because its terms do not allow it. On 320 drawn boards with Chess.com-like
+  pieces, 96% were read fully right.
+- An unusual drawing of a piece can still be misread, sometimes without an orange mark. The known case is a very slim bishop, as in
+  the DejaVu font, read as a pawn. Compare the board with your picture before you trust the moves.
+- The Lichess styles riohacha and reillycraig state no licence, so they were left out of training. In the last check, riohacha read
+  fully right on 72% of drawn boards.
 - The side to move comes from the highlighted last move or a check. Without either, you choose it.
-- Tested on generated screenshots, not on real ones.
+- Tested on generated screenshots, not yet on real ones. See "Use your own screenshots" above.
 - Tested in browser engines with phone settings, not yet on a real Android phone or iPhone.
 
 ## Licences
 
-The app includes Stockfish 19 (GPL-3.0). The included model was trained on Lichess piece styles, several of which are
-licensed for non-commercial use only (CC BY-NC-SA). Check https://github.com/lichess-org/lila/blob/master/COPYING.md
-before any commercial use, and retrain on permissive styles if needed.
+The app includes Stockfish 19 (GPL-3.0). The included model was trained on 36 Lichess piece styles and 19 piece sets from
+Lucas Chess, whose repository is GPL-3.0. Several of the Lichess styles are licensed for non-commercial use only (CC BY-NC-SA).
+Before any commercial use, check https://github.com/lichess-org/lila/blob/master/COPYING.md and retrain from scratch with
+`make_data.py --styles open`, which uses only the 13 openly licensed Lichess styles.
