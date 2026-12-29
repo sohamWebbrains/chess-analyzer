@@ -79,7 +79,7 @@ def main():
             total += loss.item()
         checked = accuracy(model, check_squares, check_labels)
         print(f'round {epoch + 1}: {time.time() - start:.0f} s, loss {total / batches:.4f}, checked squares {checked:.3%}', flush=True)
-    torch.save({'weights': model.state_dict(), 'styles': styles}, chosen.out)
+        torch.save({'weights': model.state_dict(), 'styles': styles}, chosen.out)
 
 
 if __name__ == '__main__':

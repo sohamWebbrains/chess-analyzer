@@ -35,6 +35,7 @@ const COLOURS = [
   ['#f0d9b5', '#b58863'], ['#ebecd0', '#739552'], ['#dee3e6', '#8ca2ad'], ['#ffffdd', '#86a666'],
   ['#e8ebef', '#7d8796'], ['#9f90b0', '#7d4a8d'], ['#ececec', '#b8b8b8'], ['#f3e4cf', '#c98f5a'],
 ].map(([light, dark]) => ({ light, dark }));
+const ARROW_COLOURS = ['#003088', '#4a4a4a', '#15781b', '#882020', '#e68f00'];
 const HIGHLIGHTS = ['rgba(155,199,0,.41)', 'rgba(255,255,51,.5)', 'rgba(0,150,255,.35)'];
 
 function createRandom(seed) {
@@ -72,6 +73,14 @@ function playRandomGame(random) {
   return game;
 }
 
+function suggestArrows(game, inImage, random) {
+  if (random.chance(0.5)) return [];
+  return Array.from({ length: Math.floor(random.between(1, 5)) }, () => {
+    const move = random.pick(game.moves({ verbose: true }));
+    return { from: inImage(move.from), to: inImage(move.to), colour: random.pick(ARROW_COLOURS), width: random.between(0.09, 0.2), opacity: random.between(0.3, 0.8) };
+  });
+}
+
 function describeShot(index, random, styles, textures) {
   const game = playRandomGame(random);
   const bottom = random.pick(['w', 'b']);
@@ -105,6 +114,7 @@ function describeShot(index, random, styles, textures) {
     coordinates: random.pick(['left', 'right', 'none']),
     pieceScale: random.between(88, 100),
     isDark: random.chance(0.5),
+    arrows: suggestArrows(game, inImage, createRandom(Number(options.seed) * 1000 + index)),
     file: `${String(index).padStart(3, '0')}-${style}.${random.chance(0.2) ? 'jpg' : 'png'}`,
   };
 }

@@ -14,6 +14,17 @@ function coordinateLabels({ bottom, colours, coordinates }) {
   ].join('');
 }
 
+const middle = (index) => ({ x: index % 8 + 0.5, y: Math.floor(index / 8) + 0.5 });
+
+function arrowMarkup({ from, to, colour, width, opacity }, index) {
+  const [start, end] = [middle(from), middle(to)];
+  const length = Math.hypot(end.x - start.x, end.y - start.y);
+  const reach = 1 - (width * 1.6) / length;
+  const [x, y] = [start.x + (end.x - start.x) * reach, start.y + (end.y - start.y) * reach];
+  return `<g opacity="${opacity}"><marker id="head${index}" orient="auto" overflow="visible" markerWidth="4" markerHeight="4" refX="2.05" refY="2"><path d="M0,0 V4 L3,2 Z" fill="${colour}"/></marker>`
+    + `<line x1="${start.x}" y1="${start.y}" x2="${x}" y2="${y}" stroke="${colour}" stroke-width="${width}" marker-end="url(#head${index})"/></g>`;
+}
+
 function boardMarkup(shot, art) {
   const { pieces, colours, texture, highlighted, highlightColour, checkedSquare } = shot;
   const squares = pieces.map((_, index) => {
@@ -23,8 +34,9 @@ function boardMarkup(shot, art) {
   const marks = highlighted.map((index) => `<i style="${place(index)};background:${highlightColour}"></i>`).join('');
   const check = checkedSquare === null ? '' : `<i style="${place(checkedSquare)};background:${SPOTS.check}"></i>`;
   const men = pieces.map((piece, index) => (piece === '.' ? '' : `<i style="${place(index)};background:url(${art[piece]}) center/${shot.pieceScale}% no-repeat"></i>`)).join('');
+  const arrows = `<svg viewBox="0 0 8 8">${shot.arrows.map(arrowMarkup).join('')}</svg>`;
   const surface = texture ? `<img src="${texture}" alt="">` : squares;
-  return `<div id="board" style="width:${shot.boardSize}px;height:${shot.boardSize}px">${surface}${marks}${check}${coordinateLabels(shot)}${men}</div>`;
+  return `<div id="board" style="width:${shot.boardSize}px;height:${shot.boardSize}px">${surface}${marks}${check}${coordinateLabels(shot)}${men}${arrows}</div>`;
 }
 
 const player = (name, clock) => `<div class="player"><span class="face"></span><b>${name}</b><span class="clock">${clock}</span></div>`;
@@ -49,6 +61,7 @@ const STYLE = `
   .face { width: 32px; height: 32px; background: #7a8b6f; } .clock { margin-left: auto; padding: 4px 12px; background: #8884; }
   td { padding: 3px 10px; } button { padding: 8px 16px; margin: 6px; }
   #board { position: relative; overflow: hidden; } #board img { width: 100%; height: 100%; display: block; }
+  #board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   #board i { position: absolute; width: 12.5%; height: 12.5%; font: 600 12px "Segoe UI", sans-serif; }
   #board b { position: absolute; } .rank-left { left: 3px; top: 2px; } .file-left { right: 4px; bottom: 1px; }
   .rank-right { right: 2px; top: 1px; } .file-right { left: 3px; bottom: 0; }

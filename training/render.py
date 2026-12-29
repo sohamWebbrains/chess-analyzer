@@ -2,6 +2,7 @@ import chess
 import cv2
 import numpy as np
 
+from marks import centre, draw_ghosts, draw_marks
 from skins import new_skin, random_colour
 from styles import ART, CLASSES, PUBLIC
 
@@ -23,10 +24,6 @@ def load_textures():
 def cell(image, square):
     top, left = (square // 8) * ART, (square % 8) * ART
     return image[top:top + ART, left:left + ART]
-
-
-def centre(square):
-    return (square % 8) * ART + ART // 2, (square // 8) * ART + ART // 2
 
 
 def played_position(rng):
@@ -55,14 +52,24 @@ def random_theme(rng):
     return cv2.cvtColor(pair, cv2.COLOR_HSV2RGB)[0]
 
 
+def vary_texture(surface, rng):
+    surface = np.rot90(surface, rng.randrange(4))
+    if rng.random() < .5:
+        surface = surface[:, ::-1]
+    surface = np.ascontiguousarray(surface)
+    if rng.random() < .4:
+        surface = cv2.cvtColor(surface, cv2.COLOR_RGB2HSV)
+        surface[..., 0] = (surface[..., 0].astype(int) + rng.randrange(180)) % 180
+        surface = cv2.cvtColor(surface, cv2.COLOR_HSV2RGB)
+    if rng.random() < .4:
+        surface = (surface * rng.uniform(.6, 1.1)).clip(0, 255).astype(np.uint8)
+    return surface
+
+
 def draw_surface(textures, rng, strong):
     if rng.random() < .35:
         surface = rng.choice(textures).copy()
-        if strong and rng.random() < .4:
-            surface = cv2.cvtColor(surface, cv2.COLOR_RGB2HSV)
-            surface[..., 0] = (surface[..., 0].astype(int) + rng.randrange(180)) % 180
-            surface = cv2.cvtColor(surface, cv2.COLOR_HSV2RGB)
-        return surface
+        return vary_texture(surface, rng) if strong else surface
     if strong and rng.random() < .35:
         light, dark = random_colour(rng, .7, 1) * 255, random_colour(rng, .28, .62) * 255
     else:
@@ -196,15 +203,13 @@ def draw_move_hints(image, letters, rng, strong):
             blend(cell(image, square), ring, .8)
 
 
-def draw_arrows(image, rng, strong):
+def draw_thin_arrow(image, rng):
     if rng.random() >= .15:
         return image
-    drawn, share = image.copy(), rng.uniform(.4, .85) if strong else .65
-    for _ in range(rng.randrange(1, 4) if strong else 1):
-        start, end = (centre(rng.randrange(64)) for _ in range(2))
-        colour, width = rng.choice(ARROWS), rng.randrange(8, 20) if strong else 14
-        cv2.arrowedLine(drawn, start, end, colour, width, cv2.LINE_AA, tipLength=.15)
-    return cv2.addWeighted(drawn, share, image, 1 - share, 0)
+    drawn = image.copy()
+    start, end = (centre(rng.randrange(64)) for _ in range(2))
+    cv2.arrowedLine(drawn, start, end, rng.choice(ARROWS), 14, cv2.LINE_AA, tipLength=.15)
+    return cv2.addWeighted(drawn, .65, image, .35, 0)
 
 
 def draw_badge(image, rng):
@@ -226,9 +231,12 @@ def draw_board(art, textures, rng, strong=True, other=None):
         kings = [square for square, letter in enumerate(letters) if letter in 'Kk']
         check_glow(image, rng.choice(kings or range(64)))
     draw_coordinates(image, rng, strong)
-    draw_pieces(image, letters, new_skin(art, rng, other) if strong else art, rng, strong)
+    skin = new_skin(art, rng, other) if strong else art
+    draw_pieces(image, letters, skin, rng, strong)
+    if strong and rng.random() < .08:
+        draw_ghosts(image, letters, skin, rng)
     draw_move_hints(image, letters, rng, strong)
-    image = np.ascontiguousarray(draw_arrows(image, rng, strong))
+    image = np.ascontiguousarray(draw_marks(image, letters, rng) if strong else draw_thin_arrow(image, rng))
     if strong and rng.random() < .15:
         draw_badge(image, rng)
     return image, letters

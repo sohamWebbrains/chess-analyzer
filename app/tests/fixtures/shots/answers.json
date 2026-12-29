@@ -142,5 +142,21 @@
     },
     "width": 720,
     "height": 1600
+  },
+  {
+    "file": "009-mpchess.png",
+    "style": "mpchess",
+    "familiar": true,
+    "pieces": "r.bqkbnrppppppppn..................P............PPP.PPPPRNBQKBNR",
+    "bottom": "w",
+    "turn": "w",
+    "showsTurn": true,
+    "box": {
+      "x": 563.65625,
+      "y": 108,
+      "size": 792.6875
+    },
+    "width": 1920,
+    "height": 1080
   }
 ]

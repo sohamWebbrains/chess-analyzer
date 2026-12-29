@@ -8,11 +8,17 @@ import cv2
 import numpy as np
 
 from labelled import cut_squares, fen_to_pieces, load_labelled, to_labels
+from marks import centre, draw_arrow, draw_ghosts
 from render import cut_board, draw_board, load_textures
 from skins import draw_ball, draw_cross, is_clear, new_skin, simple_crown
 from styles import ART, CLASSES, COPIES_HELD_OUT, HOLDOUT, NO_LICENCE, OPEN, load_style, training_styles
 
 START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR'
+
+
+class FixedChance(random.Random):
+    def random(self):
+        return .5
 
 
 class TrainingData(unittest.TestCase):
@@ -39,6 +45,29 @@ class TrainingData(unittest.TestCase):
             contrast = np.array([square.std() for square in cut_board(image, rng, strong=False)])
             filled = to_labels(letters) != 0
             self.assertGreater(contrast[filled].mean(), contrast[~filled].mean())
+
+    def test_arrows_point_at_a_square_with_a_solid_head(self):
+        for seed in range(40):
+            rng = random.Random(seed)
+            start, end = rng.sample(range(64), 2)
+            blank = np.full((ART * 8, ART * 8, 3), 250, np.uint8)
+            changed = (draw_arrow(blank, start, end, rng) != blank).any(2)
+            x, y = centre(end)
+            reach = ART // 2
+            self.assertGreater(changed[y - reach:y + reach, x - reach:x + reach].mean(), .01, seed)
+            self.assertLess(changed.mean(), .2, seed)
+
+    def test_ghost_pieces_are_faint_and_only_on_empty_squares(self):
+        art = load_style('cburnett')
+        letters = ['p' if square % 2 else '.' for square in range(64)]
+        for seed in range(20):
+            blank = np.full((ART * 8, ART * 8, 3), 200, np.uint8)
+            drawn = blank.copy()
+            draw_ghosts(drawn, letters, art, FixedChance(seed))
+            changes = np.abs(drawn.astype(int) - blank).max(2).reshape(8, ART, 8, ART).max((1, 3)).reshape(64)
+            self.assertTrue(changes.any())
+            self.assertFalse(changes[1::2].any())
+            self.assertLess(changes.max(), 100)
 
     def test_white_stays_brighter_than_black_in_every_skin(self):
         arts = {style: load_style(style) for style in training_styles('final')}

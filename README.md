@@ -130,7 +130,8 @@ running the training inside WSL is the simplest way to get it.
 
 - Drawing the data takes a few minutes. Training from scratch takes one to two hours on an 8-core laptop. The shipped model was trained
   in several rounds, so a single run may score a little differently. To improve the shipped model
-  instead, use `train.py --start squarenet.pt --fastest 2e-3 --epochs 4`, which takes about half an hour.
+  instead, use `train.py --start squarenet.pt --fastest 2e-3 --epochs 4`, which takes about half an hour. The weights are saved
+  after every round.
 - To compare two versions fairly, use `make_data.py --styles compare`. It leaves five styles out of training, and `evaluate.py` reports
   them as "held out".
 - To train on openly licensed Lichess styles only, use `make_data.py --styles open`.
@@ -142,16 +143,22 @@ running the training inside WSL is the simplest way to get it.
 ## Limits
 
 - Reads flat digital boards, not photos of a real board.
+- Tested on 209 real screenshots that people had posted on GitHub, labelled by eye and never used for training. The board was found
+  in all of them, and every piece was read right in 198. Without 7 pictures in piece styles the app is not made for, that is
+  195 of 202 (96.5%). The misreads seen in development are part of these pictures, so new ones may do slightly worse.
+- What it still misreads: faint see-through pieces that a site draws as a hint, pieces drawn to look 3D, and chess symbols from a
+  text font shown in one colour for both sides.
+- The side at the bottom is a guess from where the pieces stand. It was right in 201 of the 209 pictures. With few pieces left
+  it can be wrong, so check "At the bottom" in endgames.
 - Most reliable for the 55 piece styles it was trained on. Five Lichess styles kept out of a trial version still read 99.7% of
   squares right.
 - Chess.com's own pieces were not used for training, because its terms do not allow it. On 320 drawn boards with Chess.com-like
-  pieces, 96% were read fully right.
+  pieces, 97% were read fully right.
 - An unusual drawing of a piece can still be misread, sometimes without an orange mark. The known case is a very slim bishop, as in
   the DejaVu font, read as a pawn. Compare the board with your picture before you trust the moves.
 - The Lichess styles riohacha and reillycraig state no licence, so they were left out of training. In the last check, riohacha read
-  fully right on 72% of drawn boards.
+  fully right on only 47% of drawn boards.
 - The side to move comes from the highlighted last move or a check. Without either, you choose it.
-- Tested on generated screenshots, not yet on real ones. See "Use your own screenshots" above.
 - Tested in browser engines with phone settings, not yet on a real Android phone or iPhone.
 
 ## Licences
