@@ -38,7 +38,7 @@ async function expectNoProblems(checker) {
   expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ target }) => target).join(' | ')}`)).toEqual([]);
 }
 
-test.beforeEach(({ page }) => page.goto('/'));
+test.beforeEach(({ page }) => page.goto('./'));
 
 for (const [screen, open] of Object.entries(SCREENS)) {
   test(`${screen} passes the accessibility check`, async ({ page }) => {

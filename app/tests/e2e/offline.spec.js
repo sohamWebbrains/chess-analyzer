@@ -78,7 +78,7 @@ test.describe('at its own address', () => {
   test.use({ serviceWorkers: 'allow' });
 
   test('reads and analyses without a connection after the first visit', async ({ page, context }) => {
-    await page.goto('/');
+    await page.goto('./');
     await expect(saved(page)).toBeVisible(SLOW);
     await context.setOffline(true);
     await page.reload();
@@ -99,7 +99,7 @@ test.describe('on a slow connection', () => {
       await gate;
       await route.continue();
     });
-    await page.goto('/');
+    await page.goto('./');
     const progress = page.getByRole('progressbar', { name: `Getting the board reader ready: ${MODEL_PERCENT}%.` });
     await expect(progress).toBeVisible(SLOW);
     release();

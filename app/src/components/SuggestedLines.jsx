@@ -11,7 +11,6 @@ export default function SuggestedLines({ fen, lines, preview, onPreview }) {
   const shown = useMemo(() => lines.map((line) => ({ line, steps: lineSteps(fen, line.moves) })), [fen, lines]);
   return (
     <>
-      <p className="hint">Depth {lines[0].depth}. Plus is better for White, minus for Black. Tap a move to see it on the board.</p>
       <ol className="lines" aria-label="Top moves">
         {shown.map(({ line, steps }) => (
           <li key={line.rank}>
@@ -24,6 +23,7 @@ export default function SuggestedLines({ fen, lines, preview, onPreview }) {
           </li>
         ))}
       </ol>
+      <p className="hint">Depth {lines[0].depth}. Plus is better for White, minus for Black. Tap a move to see it on the board.</p>
     </>
   );
 }

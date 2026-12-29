@@ -7,7 +7,7 @@ const PROMOTING = '7k/4P3/8/8/8/8/8/4K3 w - - 0 1';
 const drag = (page, from, to) => square(page, from).locator('[data-piece]').dragTo(square(page, to), { steps: 6 });
 const evaluation = (page) => page.locator('.eval-bar');
 
-test.beforeEach(({ page }) => page.goto('/'));
+test.beforeEach(({ page }) => page.goto('./'));
 
 test('shows three scored moves, the evaluation bar and arrows', async ({ page }) => {
   await expect(board(page)).toBeHidden();

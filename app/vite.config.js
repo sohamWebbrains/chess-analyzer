@@ -3,9 +3,19 @@ import { readFileSync, statSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
-import { previewSiteHeaders } from './scripts/siteHeaders.mjs';
 
 const MEGABYTE = 1024 * 1024;
+const ONLY_OWN_FILES = [
+  "default-src 'none'",
+  "script-src 'self' 'wasm-unsafe-eval'",
+  "worker-src 'self'",
+  "connect-src 'self'",
+  "img-src 'self' blob: data:",
+  "style-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
 const READER_FILES = ['./public/model/squarenet.onnx', './node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm'];
 const VERSIONED_FILES = ['engine/stockfish-19-lite-single.js', 'engine/stockfish-19-lite-single.wasm', 'model/squarenet.onnx'];
 
@@ -17,6 +27,15 @@ const assetVersions = Object.fromEntries(VERSIONED_FILES.map((path) => [path, ve
 
 const png = (name, side, purpose) => ({ src: `icons/${name}.png`, sizes: `${side}x${side}`, type: 'image/png', purpose });
 
+const securityRules = () => ({
+  name: 'security-rules',
+  apply: 'build',
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: ONLY_OWN_FILES }, injectTo: 'head-prepend' },
+    { tag: 'meta', attrs: { name: 'referrer', content: 'no-referrer' }, injectTo: 'head-prepend' },
+  ],
+});
+
 export default defineConfig({
   base: './',
   define: {
@@ -25,7 +44,7 @@ export default defineConfig({
   },
   worker: { format: 'es' },
   optimizeDeps: { exclude: ['onnxruntime-web'] },
-  plugins: [react(), previewSiteHeaders(), VitePWA({
+  plugins: [react(), securityRules(), VitePWA({
     registerType: 'prompt',
     injectRegister: null,
     includeManifestIcons: false,

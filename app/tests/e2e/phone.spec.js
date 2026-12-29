@@ -20,7 +20,7 @@ async function checkLayout(page, screen) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await checkLayout(page, 'empty');
   await openPicture(page, shotPath(shots[0]));
   await expect(status(page)).toContainText('Board read', SLOW);
@@ -39,20 +39,23 @@ test('every screen fits and has large tap targets', async ({ page }) => {
   await checkLayout(page, 'line');
 });
 
-test('Best move is always in reach and brings the board and its moves together', async ({ page }) => {
-  await expect(button(page, 'Best move')).toBeInViewport();
-  await side(page, 'Think time', '1 s').check();
-  await button(page, 'Best move').tap();
-  await expect(status(page)).toContainText('Best move: ', SLOW);
-  await expect(square(page, 'a1')).toBeInViewport({ ratio: 1 });
-  await expect(square(page, 'h8')).toBeInViewport({ ratio: 1 });
-  const bar = await button(page, 'Analyze again').boundingBox();
-  await expect(lines(page)).toHaveCount(3);
-  for (const line of await lines(page).all()) {
-    const { y, height } = await line.getByRole('button').first().boundingBox();
-    expect(y + height).toBeLessThan(bar.y);
-  }
-});
+for (const letterSpacing of ['normal', '1px']) {
+  test(`Best move is always in reach and brings the board and its moves together, with ${letterSpacing} letter spacing`, async ({ page }) => {
+    await page.locator('main').evaluate((main, spacing) => { main.style.letterSpacing = spacing; }, letterSpacing);
+    await expect(button(page, 'Best move')).toBeInViewport();
+    await side(page, 'Think time', '1 s').check();
+    await button(page, 'Best move').tap();
+    await expect(status(page)).toContainText('Best move: ', SLOW);
+    await expect(square(page, 'a1')).toBeInViewport({ ratio: 1 });
+    await expect(square(page, 'h8')).toBeInViewport({ ratio: 1 });
+    const bar = await button(page, 'Analyze again').boundingBox();
+    await expect(lines(page)).toHaveCount(3);
+    for (const line of await lines(page).all()) {
+      const { y, height } = await line.getByRole('button').first().boundingBox();
+      expect(y + height).toBeLessThan(bar.y);
+    }
+  });
+}
 
 test('plays a move by dragging with a finger, without scrolling the page', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright can only move a finger in Chromium');

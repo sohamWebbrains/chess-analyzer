@@ -1,5 +1,7 @@
 # Offline chess move finder
 
+**Open the app: https://sohamwebbrains.github.io/chess-analyzer/**
+
 Reads a chessboard screenshot and shows the best move. Runs fully in the browser, with no server, internet or AI key.
 Works on computers and phones, by touch, mouse or keyboard, in light and dark mode.
 
@@ -59,25 +61,15 @@ When you select the board in a picture, the arrow keys move the square, and plus
 
 ## Put it on a site
 
-`npm run build` writes the whole site to `app/dist`. Any static host works, also in a sub-folder such as `example.com/chess/`. The
-host must use HTTPS, or offline mode and installing stay off.
+GitHub publishes the app at https://sohamwebbrains.github.io/chess-analyzer/. Every push to `main` runs all checks first, publishes the
+app only if they pass, and then tests the live address, online and offline. This needs a public repository, or a paid GitHub plan, and
+Settings > Pages > Source set to "GitHub Actions".
 
-On Cloudflare Pages, inside `app`:
+To use another host, run `npm run build` and copy everything in `app/dist`. Any static host works, also in a sub-folder. It must use
+HTTPS, or offline mode and installing stay off.
 
-    npx wrangler login
-    npm run build
-    npx wrangler pages project create chess-move-finder --production-branch main
-    npx wrangler pages deploy dist --project-name chess-move-finder --branch main
-
-The first and third lines are needed only once. Then test the live address, as shown in the next section.
-
-`app/public/_headers` holds the security and caching rules. Cloudflare Pages and Netlify apply this file when the app is at the root of
-the site. On another host, or in a sub-folder, set the same headers there. The app also works without them, but then nothing stops a
-page from loading files of other sites.
-
-- The security header only allows the app's own files.
-- Browsers keep the engine and the board reader for a year. Their addresses contain a code that changes with the file, so a new version
-  is always picked up.
+The page contains a security rule that only allows the app's own files. The addresses of the engine and the board reader contain a code
+that changes with the file, so a browser never mixes an old file with a new version of the app.
 
 ## Check the code
 
@@ -176,6 +168,7 @@ running the training inside WSL is the simplest way to get it.
 - Tested on 209 real screenshots that people had posted on GitHub, labelled by eye and never used for training. The board was found
   in all of them, and every piece was read right in 198. Without 7 pictures in piece styles the app is not made for, that is
   195 of 202 (96.5%). The misreads seen in development are part of these pictures, so new ones may do slightly worse.
+  Chromium, Firefox and WebKit give the same result.
 - What it still misreads: faint see-through pieces that a site draws as a hint, pieces drawn to look 3D, and chess symbols from a
   text font shown in one colour for both sides.
 - The side at the bottom is a guess from where the pieces stand. It was right in 201 of the 209 pictures. With few pieces left
@@ -196,7 +189,9 @@ running the training inside WSL is the simplest way to get it.
 The code is licensed under GPL-3.0, see `LICENSE`. The app includes Stockfish 19, which has the same licence. Its source is at
 https://github.com/nmrugg/stockfish.js/tree/v19.0.2.
 
-`CREDITS.txt` names the piece artists and everything else the app is made from. The app shows it under "Licences and credits".
+`CREDITS.txt` names the piece artists and everything else the app is made from. The app shows it under "Licences and credits". The
+test pictures in `app/tests/fixtures` are drawn with openly licensed pieces. Besides the styles in `CREDITS.txt` they use `letter` by
+usolando (AGPL-3.0 or later).
 
 The included model was trained on 36 Lichess piece styles and 19 piece sets from Lucas Chess. Several of the Lichess styles are for
 non-commercial use only (CC BY-NC-SA). Before any commercial use, retrain from scratch with `make_data.py --styles open`, which uses

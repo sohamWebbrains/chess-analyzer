@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const LOCAL_URL = 'http://localhost:4199';
-const liveUrl = process.env.SITE_URL;
+const LOCAL_URL = 'http://localhost:4199/';
+const liveUrl = process.env.SITE_URL?.replace(/\/*$/, '/');
 
 const localSite = {
   command: 'npm run build && npm run preview -- --port 4199 --strictPort',

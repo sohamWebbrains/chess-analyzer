@@ -1,7 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
-import { headersFor, readSiteHeaders } from '../../scripts/siteHeaders.mjs';
 
 const DIST = new URL('../../dist/', import.meta.url);
 const TYPES = {
@@ -10,7 +9,6 @@ const TYPES = {
 };
 
 export async function serveSite(folder) {
-  const rules = readSiteHeaders();
   let release = 0;
   const server = createServer(async ({ url }, response) => {
     const { pathname } = new URL(url, 'http://localhost');
@@ -20,8 +18,7 @@ export async function serveSite(folder) {
       response.writeHead(404).end();
       return;
     }
-    headersFor(rules, `/${name}`).forEach(([header, value]) => response.setHeader(header, value));
-    response.writeHead(200, { 'content-type': TYPES[extname(name)] ?? 'application/octet-stream' });
+    response.writeHead(200, { 'content-type': TYPES[extname(name)] ?? 'application/octet-stream', 'cache-control': 'no-cache' });
     response.end(name === 'sw.js' && release ? `${body}\n// ${release}` : body);
   });
   await new Promise((resolve) => server.listen(0, 'localhost', resolve));

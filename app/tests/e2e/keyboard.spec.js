@@ -8,7 +8,7 @@ async function press(page, ...keys) {
   for (const key of keys) await page.keyboard.press(key);
 }
 
-test.beforeEach(({ page }) => page.goto('/'));
+test.beforeEach(({ page }) => page.goto('./'));
 
 test('the board is one tab stop and names its squares', async ({ page }) => {
   await loadFen(page, START);

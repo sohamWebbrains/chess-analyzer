@@ -4,7 +4,7 @@ import { button, fen, openPicture, shotPath, shots, side, SLOW, status } from '.
 
 const familiar = shots.filter((shot) => shot.familiar);
 
-test.beforeEach(({ page }) => page.goto('/'));
+test.beforeEach(({ page }) => page.goto('./'));
 
 for (const shot of familiar) {
   test(`reads ${shot.file} at ${shot.width}x${shot.height}`, async ({ page }) => {

@@ -4,7 +4,7 @@ import { pieceName } from '../../src/lib/pieceNames.js';
 import { fromFen, toFen } from '../../src/lib/position.js';
 import { squareName } from '../../src/lib/squares.js';
 
-test.beforeEach(({ page }) => page.goto('/'));
+test.beforeEach(({ page }) => page.goto('./'));
 
 for (const shot of shots.filter(({ familiar }) => !familiar)) {
   test(`misread squares of ${shot.file} are fixed in two taps each`, async ({ page }) => {

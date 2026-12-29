@@ -32,7 +32,7 @@ const faint = (page, file) => page.evaluate(async (encoded) => {
 }, file.toString('base64'));
 
 test('reads a board by hand when none is found', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   const buffer = Buffer.from(await faint(page, await readFile(shotPath(shot))), 'base64');
   await openPicture(page, { name: 'faint.png', mimeType: 'image/png', buffer });
   await expect(status(page)).toContainText('No board found. Drag a square', SLOW);
@@ -46,7 +46,7 @@ test('reads a board by hand when none is found', async ({ page }) => {
 });
 
 test('reads the same board again from a rough square', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await openPicture(page, shotPath(shot));
   await expect(status(page)).toContainText('Board read', SLOW);
 

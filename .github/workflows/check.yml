@@ -1,4 +1,4 @@
-name: Check
+name: Check and publish
 
 on:
   push:
@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: check-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
@@ -28,8 +28,6 @@ jobs:
             command: npm run lint
           - task: Unit tests
             command: npm test
-          - task: Build
-            command: npm run build
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -39,6 +37,24 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci
       - run: ${{ matrix.command }}
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: app/dist
 
   browser:
     name: Browser tests (${{ matrix.browser }})
@@ -64,3 +80,43 @@ jobs:
           name: failed-${{ matrix.browser }}
           path: app/test-results
           retention-days: 7
+
+  publish:
+    name: Publish
+    if: github.ref == 'refs/heads/main'
+    needs: [code, build, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    outputs:
+      address: ${{ steps.site.outputs.page_url }}
+    steps:
+      - id: site
+        uses: actions/deploy-pages@v5
+
+  live:
+    name: Live site (${{ matrix.browser }})
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx playwright test smoke best-move release offline --grep-invert "sub-folder" --project=${{ matrix.browser }}
+        env:
+          SITE_URL: ${{ needs.publish.outputs.address }}
