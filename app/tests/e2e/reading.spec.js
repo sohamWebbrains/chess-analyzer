@@ -41,7 +41,7 @@ test('forgets the side to move of the previous screenshot', async ({ page }) => 
   await expect(side(page, 'To move', 'Black')).not.toBeChecked();
 });
 
-for (const missing of ['**/squarenet.onnx', '**/ort-wasm*.wasm']) {
+for (const missing of ['**/squarenet.onnx*', '**/ort-wasm*.wasm']) {
   test(`offers to try the same picture again when ${missing} does not load`, async ({ page }) => {
     await page.route(missing, (route) => route.abort());
     await page.reload();

@@ -5,16 +5,19 @@ import { problem } from './position.js';
 import { createLineCollector, parseInfo } from './uci.js';
 
 const ENGINE = 'engine/stockfish-19-lite-single.js';
+const ENGINE_CODE = 'engine/stockfish-19-lite-single.wasm';
 const START_LIMIT = 30_000;
 const REPLY_LIMIT = 4_000;
 const START_LATE = 'The engine did not start. Check your connection and try again.';
 const SEARCH_LATE = 'The engine took too long. Try again.';
 const NO_MOVES = 'The engine found no move. Try again.';
 
+const openWorker = () => new Worker(`${assetUrl(ENGINE)}#${encodeURIComponent(assetUrl(ENGINE_CODE))}`);
+
 const hasEnded = (job) => job.stopped || job.replaced;
 
 export function createEngine({
-  createWorker = () => new Worker(assetUrl(ENGINE)),
+  createWorker = openWorker,
   startLimit = START_LIMIT,
   replyLimit = REPLY_LIMIT,
 } = {}) {

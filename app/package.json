@@ -1,13 +1,14 @@
 {
   "name": "offline-chess-move-finder",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
-    "engine": "node scripts/copy-engine.mjs",
-    "predev": "npm run engine",
+    "assets": "node scripts/copy-engine.mjs && node scripts/make-licences.mjs",
+    "predev": "npm run assets",
     "dev": "vite",
-    "prebuild": "npm run engine",
+    "prebuild": "npm run assets",
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint .",

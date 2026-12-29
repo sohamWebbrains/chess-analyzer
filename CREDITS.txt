@@ -1,0 +1,80 @@
+OFFLINE CHESS MOVE FINDER: LICENCES AND CREDITS
+
+The code of this app is licensed under the GNU General Public License, version 3.
+
+
+CHESS ENGINE
+
+Stockfish.js 19.0.2, (c) 2026 Chess.com, LLC, licensed under the GNU General Public License, version 3.
+Based on Stockfish, (c) T. Romstad, M. Costalba, J. Kiiski, G. Linscott and other contributors.
+Neural network by Chris Bao (sscg13).
+
+  Licence text:              engine/COPYING.txt, next to this file
+  Source of this version:    https://github.com/nmrugg/stockfish.js/tree/v19.0.2
+  Original Stockfish source: https://github.com/official-stockfish/Stockfish
+
+The engine files are unchanged copies from the npm package "stockfish", version 19.0.2.
+
+
+PIECES DRAWN ON THE BOARD
+
+By Colin M.L. Burnett (https://en.wikipedia.org/wiki/User:Cburnett), GPL 2.0 or later, as included in react-chessboard.
+
+
+BOARD READER
+
+The board reader is a small neural network trained by this project. It runs on ONNX Runtime Web, (c) Microsoft Corporation,
+MIT licence. The parts inside ONNX Runtime are credited at
+https://github.com/microsoft/onnxruntime/blob/v1.31.1/ThirdPartyNotices.txt
+
+It was trained on drawings of the piece styles below. The app does not contain these drawings. Thank you to the artists.
+Several styles are for non-commercial use only, so the trained reader must not be used commercially.
+
+From Lichess (https://github.com/lichess-org/lila/blob/master/COPYING.md):
+
+  alpha            Eric Bentzen                   Free for personal, non-commercial use
+  anarcandy        caderek                        CC BY-NC-SA 4.0
+  caliente         avi                            CC BY-NC-SA 4.0
+  california       Jerry S.                       CC BY-NC-SA 4.0
+  cardinal         sadsnake1                      CC BY-NC-SA 4.0
+  cburnett         Colin M.L. Burnett             GPL 2.0 or later
+  celtic           Maurizio Monge                 MIT
+  chess7           Style-7                        Freeware
+  chessboart       Michał Fudalej / ChessboArt    CC BY-NC-SA 4.0
+  chessnut         Alexis Luengas                 Apache 2.0
+  companion        David L. Brown                 Freeware
+  cooke            fejfar                         CC BY-NC-SA 4.0
+  dubrovny         sadsnake1                      CC BY-NC-SA 4.0
+  fantasy          Maurizio Monge                 MIT
+  firi             James Faure                    CC BY 4.0
+  fresca           sadsnake1                      CC BY-NC-SA 4.0
+  gioco            sadsnake1                      CC BY-NC-SA 4.0
+  governor         The Lichess authors            AGPL 3.0 or later
+  icpieces         sadsnake1                      CC BY-NC-SA 4.0
+  kiwen-suwi       neverRare                      CC BY 4.0
+  kosal            The Lichess authors            AGPL 3.0 or later
+  leipzig          Armando Hernandez Marroquin    Freeware
+  maestro          sadsnake1                      CC BY-NC-SA 4.0
+  merida           Armando Hernandez Marroquin    GPL 2.0 or later
+  minimal-warmth   blunder_reign                  CC BY-NC-SA 4.0
+  monarchy         slither77                      CC BY-NC-SA 4.0
+  mpchess          Maxime Chupin                  GPL 3.0 or later
+  papercut         Nikolay Anzarov                CC BY 4.0
+  pirouetti        pirouetti                      AGPL 3.0 or later
+  pixel            therealqtpi                    AGPL 3.0 or later
+  rhosgfx          RhosGFX                        CC0 1.0
+  spatial          Maurizio Monge                 MIT
+  staunty          sadsnake1                      CC BY-NC-SA 4.0
+  tatiana          sadsnake1                      CC BY-NC-SA 4.0
+  totoy            Kosal Sen                      CC BY 4.0
+  xkcd             Randall Munroe                 CC BY-NC-SA 2.5
+
+Lichess does not list governor and kosal separately, so its general licence is shown for them.
+
+From Lucas Chess (https://github.com/lukasmonk/lucaschessR2), whose repository is licensed under GPL 3.0:
+
+  AlfonsoX, Balestegui, Berlin, Book Classic, Book Diagram, Book Strategie, Caballo-R-MM, Caballo-R-RC-C, Chessicons,
+  Condal, JinAlpha, Kilfiger, Kilfiger2, Magnetic, Maya, Pirat, QwertyXP20000, Regular, Regular2
+
+
+OTHER SOFTWARE IN THE APP

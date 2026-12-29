@@ -78,6 +78,7 @@ export default function App() {
         </div>
       )}
       <p role="status" className="saved">{offline.isSaved && 'Saved on this device. This app works without internet.'}</p>
+      <footer><a href="licences.txt" target="_blank" rel="noreferrer">Licences and credits</a></footer>
     </main>
   );
 }

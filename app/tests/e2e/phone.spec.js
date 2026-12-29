@@ -54,7 +54,8 @@ test('Best move is always in reach and brings the board and its moves together',
   }
 });
 
-test('plays a move by dragging with a finger, without scrolling the page', async ({ page }) => {
+test('plays a move by dragging with a finger, without scrolling the page', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright can only move a finger in Chromium');
   await loadFen(page, 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   await side(page, 'Tap the board to', 'Play moves').check();
   await square(page, 'e2').scrollIntoViewIfNeeded();

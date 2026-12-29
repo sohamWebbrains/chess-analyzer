@@ -12,3 +12,4 @@ app/test-results/
 app/playwright-report/
 app/tests/shots/
 training/real/
+app/public/licences.txt

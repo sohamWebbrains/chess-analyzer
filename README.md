@@ -3,6 +3,9 @@
 Reads a chessboard screenshot and shows the best move. Runs fully in the browser, with no server, internet or AI key.
 Works on computers and phones, by touch, mouse or keyboard, in light and dark mode.
 
+**Fair play:** use it for finished games, puzzles and study. Getting engine help during a live game is cheating and breaks the
+rules of Lichess, Chess.com and every other chess site.
+
 ## Run the app
 
 Needs Node.js 22 (22.13 or newer) or 24.
@@ -56,8 +59,25 @@ When you select the board in a picture, the arrow keys move the square, and plus
 
 ## Put it on a site
 
-Copy everything in `app/dist` to any static host. It works from a sub-folder too, such as `example.com/chess/`. The host must
-use HTTPS, or offline mode and installing stay off.
+`npm run build` writes the whole site to `app/dist`. Any static host works, also in a sub-folder such as `example.com/chess/`. The
+host must use HTTPS, or offline mode and installing stay off.
+
+On Cloudflare Pages, inside `app`:
+
+    npx wrangler login
+    npm run build
+    npx wrangler pages project create chess-move-finder --production-branch main
+    npx wrangler pages deploy dist --project-name chess-move-finder --branch main
+
+The first and third lines are needed only once. Then test the live address, as shown in the next section.
+
+`app/public/_headers` holds the security and caching rules. Cloudflare Pages and Netlify apply this file when the app is at the root of
+the site. On another host, or in a sub-folder, set the same headers there. The app also works without them, but then nothing stops a
+page from loading files of other sites.
+
+- The security header only allows the app's own files.
+- Browsers keep the engine and the board reader for a year. Their addresses contain a code that changes with the file, so a new version
+  is always picked up.
 
 ## Check the code
 
@@ -65,14 +85,23 @@ Run these inside `app`:
 
     npm run lint
     npm test
-    npx playwright install chromium
+    npx playwright install
     npm run e2e
 
-`npm run e2e` builds the app and opens it in Chromium. The `playwright install` line is needed once per Playwright version.
+`npm run e2e` builds the app and tests it in Chromium, Firefox and WebKit, the engine of Safari. The `playwright install` line is
+needed once per Playwright version. For one browser only, use `npm run e2e -- --project=firefox`.
+
+To test a site that is already online, give its address:
+
+    SITE_URL=https://example.com npm run e2e
+
+GitHub runs the same checks after every push, see `.github/workflows/check.yml`. The real screenshots are not in git, so check those
+on your own computer.
 
 The app icons are drawn from `app/public/icon.svg`. After changing it, run `node scripts/make-icons.mjs`.
 
-`npm run dev` and `npm run build` first copy the Stockfish files from the `stockfish` package into `app/public/engine`.
+`npm run dev` and `npm run build` first copy the Stockfish files from the `stockfish` package into `app/public/engine`, and write
+`app/public/licences.txt` from `CREDITS.txt` and the licences of the packages.
 
 ## Measure the board reading
 
@@ -103,7 +132,8 @@ its pages, and Lichess asks people not to use browser automation.
 
    `bottom` is `w` or `b`. `style` is any name, and results are grouped by it. Copy the FEN from the site's analysis page, or open the
    screenshot in this app, fix it, and press Copy FEN.
-3. Inside `app`, run `node scripts/check-shots.mjs ../training/real/test`.
+3. Inside `app`, run `node scripts/check-shots.mjs ../training/real/test`. Add `BROWSER=firefox` or `BROWSER=webkit` in front to use
+   another browser.
 
 These screenshots are for testing only and stay out of git, because they can show names and artwork.
 
@@ -163,7 +193,11 @@ running the training inside WSL is the simplest way to get it.
 
 ## Licences
 
-The app includes Stockfish 19 (GPL-3.0). The included model was trained on 36 Lichess piece styles and 19 piece sets from
-Lucas Chess, whose repository is GPL-3.0. Several of the Lichess styles are licensed for non-commercial use only (CC BY-NC-SA).
-Before any commercial use, check https://github.com/lichess-org/lila/blob/master/COPYING.md and retrain from scratch with
-`make_data.py --styles open`, which uses only the 13 openly licensed Lichess styles.
+The code is licensed under GPL-3.0, see `LICENSE`. The app includes Stockfish 19, which has the same licence. Its source is at
+https://github.com/nmrugg/stockfish.js/tree/v19.0.2.
+
+`CREDITS.txt` names the piece artists and everything else the app is made from. The app shows it under "Licences and credits".
+
+The included model was trained on 36 Lichess piece styles and 19 piece sets from Lucas Chess. Several of the Lichess styles are for
+non-commercial use only (CC BY-NC-SA). Before any commercial use, retrain from scratch with `make_data.py --styles open`, which uses
+only the 13 openly licensed Lichess styles.

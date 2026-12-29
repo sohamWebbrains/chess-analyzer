@@ -68,22 +68,22 @@ test('a wrong FEN is explained and keeps the board', async ({ page }) => {
 });
 
 test('takes a FEN or a picture from the clipboard', async ({ page }) => {
-  const paste = (text) => page.evaluate((copied) => {
+  const paste = ({ text, picture }) => page.evaluate(([copied, name]) => {
     const clipboardData = new DataTransfer();
     if (copied) clipboardData.setData('text', copied);
-    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
-  }, text);
-  await paste('');
+    if (name) clipboardData.items.add(new File(['not a picture'], name, { type: 'image/png' }));
+    const event = new Event('paste', { cancelable: true });
+    Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+    window.dispatchEvent(event);
+  }, [text, picture]);
+
+  await paste({});
   await expect(page.getByRole('alert')).toContainText('Copy a screenshot, then paste again.');
-  await paste(MATE_IN_ONE_FEN);
+  await paste({ text: MATE_IN_ONE_FEN });
   await expect(fen(page)).toHaveText(MATE_IN_ONE_FEN);
   await expect(page.getByRole('alert')).toBeHidden();
 
-  await page.evaluate(() => {
-    const clipboardData = new DataTransfer();
-    clipboardData.items.add(new File(['not a picture'], 'pasted.png', { type: 'image/png' }));
-    window.dispatchEvent(new ClipboardEvent('paste', { clipboardData, cancelable: true }));
-  });
+  await paste({ picture: 'pasted.png' });
   await expect(status(page)).toContainText('That file is not an image', SLOW);
 });
 
@@ -102,10 +102,11 @@ test('takes a dropped picture and explains a drop without one', async ({ page })
   await expect(page.getByRole('alert')).toBeHidden();
 });
 
-test('copies the FEN', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('copies the FEN', async ({ page, context, browserName }) => {
+  if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await loadFen(page, MATE_IN_ONE_FEN);
   await button(page, 'Copy FEN').click();
   await expect(page.getByText('Copied.')).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(MATE_IN_ONE_FEN);
+  await page.getByLabel('Or a FEN').press('ControlOrMeta+v');
+  await expect(page.getByLabel('Or a FEN')).toHaveValue(MATE_IN_ONE_FEN);
 });

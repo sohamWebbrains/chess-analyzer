@@ -16,13 +16,19 @@ async function drawSquare(page, { x, y, size }) {
 }
 
 const faint = (page, file) => page.evaluate(async (encoded) => {
-  const picture = await createImageBitmap(await (await fetch(`data:image/png;base64,${encoded}`)).blob());
-  const canvas = new OffscreenCanvas(picture.width, picture.height);
+  const bytes = Uint8Array.from(atob(encoded), (letter) => letter.charCodeAt(0));
+  const picture = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+  const canvas = document.createElement('canvas');
+  canvas.width = picture.width;
+  canvas.height = picture.height;
   const context = canvas.getContext('2d');
-  context.filter = 'contrast(0.1)';
   context.drawImage(picture, 0, 0);
-  const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
-  return btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''));
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  pixels.data.forEach((value, index) => {
+    if (index % 4 !== 3) pixels.data[index] = 128 + (value - 128) * 0.1;
+  });
+  context.putImageData(pixels, 0, 0);
+  return canvas.toDataURL('image/png').split(',')[1];
 }, file.toString('base64'));
 
 test('reads a board by hand when none is found', async ({ page }) => {

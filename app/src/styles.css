@@ -120,6 +120,12 @@ button:disabled {
   color: var(--muted);
 }
 
+footer a {
+  display: inline-block;
+  padding: 12px 0;
+  color: var(--muted);
+}
+
 .notice progress {
   flex: 1 1 160px;
   accent-color: var(--main);

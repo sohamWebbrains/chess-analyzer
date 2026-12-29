@@ -1,12 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
+import { chromium, firefox, webkit } from '@playwright/test';
 import { createServer } from 'vite';
 import { UNSURE_BELOW } from '../src/lib/boardPosition.js';
 import { readAnswers } from './readAnswers.mjs';
 
 const folder = process.argv[2] ?? fileURLToPath(new URL('../tests/shots', import.meta.url));
-const PAGES = 4;
+const PAGES = Number(process.env.PAGES ?? 4);
+const BROWSERS = { chromium, firefox, webkit };
 const TIMED = 8;
 const answers = await readAnswers(folder);
 
@@ -48,7 +49,7 @@ const share = (list, test) => `${list.filter(test).length} of ${list.length}`;
 
 const server = await createServer({ logLevel: 'error', server: { port: Number(process.env.PORT ?? 4198) } });
 await server.listen();
-const browser = await chromium.launch();
+const browser = await BROWSERS[process.env.BROWSER ?? 'chromium'].launch();
 const openPage = async () => {
   const page = await browser.newPage();
   await page.goto(server.resolvedUrls.local[0]);

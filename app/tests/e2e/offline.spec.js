@@ -74,6 +74,23 @@ test.describe('in a sub-folder of a site', () => {
   });
 });
 
+test.describe('at its own address', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('reads and analyses without a connection after the first visit', async ({ page, context }) => {
+    await page.goto('/');
+    await expect(saved(page)).toBeVisible(SLOW);
+    await context.setOffline(true);
+    await page.reload();
+    await openPicture(page, MATE_IN_ONE);
+    await expect(fen(page)).toHaveText(MATE_IN_ONE_FEN, SLOW);
+    await analyzeFen(page, MATE_IN_ONE_FEN);
+    await expect(status(page)).toContainText('Best move: Qxf7#', SLOW);
+    await page.goto('licences.txt');
+    await expect(page.locator('body')).toContainText('Stockfish');
+  });
+});
+
 test.describe('on a slow connection', () => {
   test('shows how much of the board reader has loaded', async ({ page }) => {
     let release;
